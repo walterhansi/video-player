@@ -2,7 +2,7 @@
   "name": "Video-Player",
   "short_name": "Player",
   "description": "YouTube-Videos schnell abspielen – mit Abschnitt, Schleife, Tempo, Merkliste und Verlauf.",
-  "id": "./",
+  "id": "/video-player/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

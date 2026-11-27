@@ -389,6 +389,19 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path not in ("/", "/index.html", "/sw.js", "/manifest.json", "/icon-192.png", "/icon-512.png"):
                 self.send_error(404)
                 return
+            if u.path == "/manifest.json":
+                # Hier (localhost:8777) liegt die App ganz oben: Kennung "/" wie bei der Installation,
+                # auf GitHub dagegen "/video-player/" (dort teilen sich mehrere Apps eine Adresse)
+                with open(os.path.join(ROOT, "manifest.json"), encoding="utf-8") as f:
+                    m = json.load(f)
+                m["id"] = "/"
+                body = json.dumps(m, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/manifest+json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             return super().do_GET()
         q = urllib.parse.parse_qs(u.query)
         try:
