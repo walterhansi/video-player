@@ -98,7 +98,12 @@ Im Player auf das **Löwen-Symbol (Shields)** rechts in der Adresszeile → **Co
 
 ## Werbung
 
-Brave Shields filtert die Werbung im YouTube-Player praktisch immer weg. Sollte doch mal ein Spot kommen: Shields für die Seite auf *Tracker & Werbung: Aggressiv* stellen.
+Die App nutzt den offiziellen YouTube-Player – und der zeigt Werbung, wenn der Browser sie nicht blockt.
+
+- **Brave** (PC): Shields filtert sie praktisch immer weg. Sollte doch mal ein Spot kommen: Shields für die Seite auf *Tracker & Werbung: Aggressiv*.
+- **Chrome** (Chromebook, Handy): blockt keine Werbung. Abhilfe auf dem Chromebook: die Erweiterung **uBlock Origin Lite** aus dem
+  Chrome Web Store installieren – oder Brave für Linux im Linux-Bereich des Chromebooks nutzen.
+- Die Werbung, die Youtuber selbst ins Video einbauen, überspringt **SponsorBlock** (siehe oben) in jedem Browser.
 
 ## So geht's
 
