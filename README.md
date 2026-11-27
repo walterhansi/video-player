@@ -13,17 +13,39 @@ Kanal- und Playlist-Ansicht und „Überraschung“ (Ähnliches von anderen Kan�
 | **App** (`index.html`) | Abspielen, Abschnitt, Schleife, Tempo, Untertitel, SponsorBlock, Merkliste, Verlauf, Vor/Zurück | überall: GitHub Pages oder vom Hilfsprogramm |
 | **Hilfsprogramm** (`helfer.py`, Python + yt-dlp) | Suche, Abos, Kanal, Playlists, Überraschung, Sprachen-Liste | auf dem eigenen Gerät (Windows, Linux, Chromebook-Linux) |
 
-Die App fragt beim Hilfsprogramm auf demselben Gerät nach (`http://localhost:8777`). Läuft keins, fehlen nur dessen Funktionen.
-Merkliste, Verlauf und Abos liegen im Browser des jeweiligen Geräts („Listen sichern/laden“ im Tab *Hilfe* überträgt sie).
+**Eine Adresse für alle Geräte:** https://walterhansi.github.io/video-player/ – auf PC, Handy und Chromebook dieselbe App.
+Die App fragt beim Hilfsprogramm auf demselben Gerät nach (`http://localhost:8777`). Läuft keins (z. B. am Handy), fehlen nur dessen Funktionen.
+
+## 🔄 Abgleich zwischen Geräten
+
+Merkliste, Verlauf, Abos und Einstellungen (Untertitel, Tonspur, SponsorBlock, Filter) sind auf allen Geräten gleich –
+gespeichert in einer **privaten Notiz (Gist) in deinem GitHub-Konto**. Ansicht-Einstellungen (Breitbild, eingeklappte Kästen) bleiben pro Gerät.
+
+1. Einmal einen Schlüssel erstellen: https://github.com/settings/tokens/new?scopes=gist&description=Video-Player
+   (Ablauf z. B. „No expiration“, nur **gist** ankreuzen → *Generate token* → kopieren).
+2. In der App: Tab *Hilfe* → **Abgleich zwischen Geräten** → Schlüssel einfügen → **Verbinden**. Auf jedem Gerät einmal.
+
+Beim ersten Verbinden werden die Listen des Geräts mit denen in der Notiz **zusammengeführt**, nichts geht verloren.
+Danach gleicht die App beim Öffnen, alle 2 Minuten und nach jeder Änderung ab. Der Schlüssel bleibt nur im Browser des Geräts.
 
 ## Installieren
 
 ### Windows-PC (Brave)
 
-1. Python 3 installieren, dann in der Eingabeaufforderung: `py -m pip install yt-dlp`
-2. Ordner irgendwohin legen, Doppelklick auf **`Helfer starten.cmd`**. Für den Autostart eine Verknüpfung auf
-   `pythonw.exe helfer.py` in den Autostart-Ordner legen (`Win+R` → `shell:startup`).
-3. In Brave `localhost:8777` öffnen → in der Adresszeile auf **Installieren**.
+1. In Brave https://walterhansi.github.io/video-player/ öffnen → Adresszeile **Installieren**.
+2. Für Suche, Abos, Kanal, Playlists, Überraschung und Tonspuren das Hilfsprogramm einrichten:
+   Python 3 installieren, `py -m pip install yt-dlp`, Ordner ablegen, Doppelklick auf **`Helfer starten.cmd`**;
+   Autostart: Verknüpfung auf `pythonw.exe helfer.py` in `shell:startup`.
+3. Fragt Brave, ob die Seite auf **localhost / Geräte im lokalen Netzwerk** zugreifen darf: *Zulassen*.
+
+### Handy (Android)
+
+1. In **Chrome** https://walterhansi.github.io/video-player/ öffnen → Menü ⋮ → **App installieren**.
+   (Chrome, weil nur dann „Teilen“ funktioniert; Werbung im Video blockt Chrome nicht – SponsorBlock hilft bei der eingebauten.)
+2. **Teilen → Player**: In der YouTube-App bei einem Video *Teilen* → *Player* wählen – das Video öffnet sich in der App.
+3. Unter dem Video gibt es große Knöpfe **⏪ 10 s · ⏯ · 10 s ⏩**; beim Scrollen der Listen bleibt das Video oben stehen.
+4. Abgleich verbinden (siehe oben), dann sind Merkliste, Abos usw. vom PC da.
+   Suche, Abos-Feed, Kanal usw. brauchen das Hilfsprogramm – das läuft auf dem Handy nicht.
 
 ### Chromebook
 
@@ -54,9 +76,13 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
   Darunter stehen die neuesten Videos aller eingetragenen Kanäle, neueste zuerst (Shorts lassen sich ausblenden).
 - Diese Abos gehören nur dem Player, nicht deinem YouTube-Konto (bewusst ohne Login).
 
-## ⏱ Längenfilter
+## ⏱ 📅 Filter: Länge und Zeitraum
 
-Über den Listen in *Suche* und *Abos* (gilt auch für 👤 Kanal und 🎁 Überraschung): **Alle**, **bis 20 Min** oder **über 20 Min**.
+Über den Listen in *Suche* und *Abos* (gilt auch für 👤 Kanal und 🎁 Überraschung):
+- **Länge**: Alle · bis 20 Min · über 20 Min
+- **Zeitraum** der Veröffentlichung: Alle · 24 Std · Woche · Monat · Jahr. Bei der Suche fragt die App YouTube direkt nach diesem
+  Zeitraum (so wie der Filter in der YouTube-Suche); bei Abos, Kanal und Überraschung wird nach dem Datum gefiltert.
+
 Die Wahl bleibt gespeichert; unten in der Liste steht, wie viele Videos ausgeblendet sind.
 
 ## Untertitel & Sprache

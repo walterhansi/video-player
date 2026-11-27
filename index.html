@@ -36,6 +36,27 @@ body.theater .main>div:last-child{max-width:900px}
 #player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
 .title{margin:10px 2px 2px;font-weight:600;min-height:1.4em}
+.ctl{display:none;gap:8px;margin:6px 0}
+.ctl button{flex:1;font-size:18px;padding:10px}
+@media (pointer:coarse){
+  .ctl{display:flex}
+  button{padding:9px 13px;font-size:15px}
+  input[type=text],select{font-size:16px;padding:9px 10px}
+  .tabs{overflow-x:auto;scrollbar-width:none}
+  .tabs button{flex:0 0 auto;padding:9px 12px;font-size:14px}
+  .item{padding:7px}
+  .item .x{padding:8px 10px;font-size:16px}
+}
+@media (max-width:700px){
+  .wrap{padding:6px 8px 40px}
+  .main>div:first-child{display:contents} /* damit das Video beim Scrollen der Listen oben stehen bleibt */
+  .main{gap:0}
+  .main>div:first-child>*{margin-bottom:8px}
+  #stage{position:sticky;top:0;z-index:5;border-radius:0;margin:0 -8px 8px;width:calc(100% + 16px)}
+  .top{gap:6px}
+  .top .primary{padding:6px 10px}
+  .box{padding:8px 10px}
+}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px;min-height:1.6em}
 .meta button{background:none;border:1px solid transparent;color:#7fb6ff;padding:2px 6px;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .meta button:hover{border-color:var(--line);background:var(--panel)}
@@ -96,6 +117,7 @@ a{color:#7fb6ff}
     <div>
       <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
+      <div class="ctl" id="ctl"><button type="button" id="ctlBack">⏪ 10 s</button><button type="button" id="ctlPlay">⏯</button><button type="button" id="ctlFwd">10 s ⏩</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
 
       <div class="box fold" data-fold="sec">
@@ -169,13 +191,23 @@ a{color:#7fb6ff}
         <button type="button" data-tab="subs">Abos</button>
         <button type="button" data-tab="saved" class="on">Merkliste</button>
         <button type="button" data-tab="hist">Verlauf</button>
-        <button type="button" data-tab="help">Hilfe</button>
+        <button type="button" data-tab="help">Hilfe <span id="syncDot"></span></button>
       </div>
-      <div id="lenFilter" class="row" style="margin:0 0 8px;display:none" title="Nach Videolänge filtern">
-        <span class="lbl">⏱ Länge</span>
-        <button type="button" data-len="all">Alle</button>
-        <button type="button" data-len="short">bis 20 Min</button>
-        <button type="button" data-len="long">über 20 Min</button>
+      <div id="lenFilter" style="margin:0 0 8px;display:none">
+        <div class="row" style="margin:0 0 4px;gap:4px" title="Nach Videolänge filtern">
+          <span class="lbl" style="width:78px">⏱ Länge</span>
+          <button type="button" data-len="all">Alle</button>
+          <button type="button" data-len="short">bis 20 Min</button>
+          <button type="button" data-len="long">über 20 Min</button>
+        </div>
+        <div class="row" style="margin:0;gap:4px" title="Nach Zeitpunkt der Veröffentlichung filtern">
+          <span class="lbl" style="width:78px">📅 Zeitraum</span>
+          <button type="button" data-when="all">Alle</button>
+          <button type="button" data-when="day">24 Std</button>
+          <button type="button" data-when="week">Woche</button>
+          <button type="button" data-when="month">Monat</button>
+          <button type="button" data-when="year">Jahr</button>
+        </div>
       </div>
       <div id="tab-search" style="display:none">
         <form class="side-in" id="searchForm"><input type="text" id="q" placeholder="Auf YouTube suchen …" autocomplete="off"><button type="submit">🔍</button></form>
@@ -218,6 +250,21 @@ a{color:#7fb6ff}
         <p><b>Von YouTube herschicken:</b> Diesen Knopf in die Lesezeichenleiste ziehen. Auf einem YouTube-Video draufklicken – das Video geht hier an derselben Stelle weiter.<br>
           <a class="bm" id="bookmarklet" href="#">▶ Im Player</a></p>
         <p>Zeiten gehen als <kbd>1:23</kbd>, <kbd>83</kbd>, <kbd>1:02:03</kbd> oder <kbd>1m23s</kbd>, auch mit Zehnteln (<kbd>1:23.5</kbd>).</p>
+        <div id="syncBox" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0;color:var(--text)">
+          <b>🔄 Abgleich zwischen Geräten</b>
+          <div id="syncOff">
+            <p style="margin:6px 0">Merkliste, Verlauf, Abos und Einstellungen auf PC, Handy und Chromebook gleich halten – über eine private Notiz in deinem GitHub-Konto.</p>
+            <ol style="margin:4px 0 6px;padding-left:18px">
+              <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Video-Player" target="_blank" rel="noopener">Schlüssel erstellen</a> (bei GitHub angemeldet sein): Ablauf z. B. „No expiration“, Häkchen nur bei <b>gist</b> → <i>Generate token</i> → kopieren.</li>
+              <li>Hier einfügen und verbinden. Auf jedem Gerät einmal – derselbe Schlüssel geht überall.</li>
+            </ol>
+            <div class="row" style="margin:0"><input type="password" id="syncToken" placeholder="ghp_…" autocomplete="off" style="flex:1;min-width:0"><button type="button" id="syncConnect">Verbinden</button></div>
+          </div>
+          <div id="syncOn" style="display:none">
+            <p id="syncState" style="margin:6px 0"></p>
+            <div class="row" style="margin:0"><button type="button" id="syncNowBtn">Jetzt abgleichen</button><button type="button" id="syncDisconnect">Trennen</button></div>
+          </div>
+        </div>
         <p class="row"><button type="button" id="export">Listen sichern</button><button type="button" id="import">Listen laden</button></p>
         <input type="file" id="importFile" accept="application/json" style="display:none">
       </div>
@@ -230,9 +277,17 @@ a{color:#7fb6ff}
 'use strict';
 const $ = id => document.getElementById(id);
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+// Diese Daten werden zwischen Geräten abgeglichen (Ansicht wie Breitbild oder eingeklappte Kästen bleibt pro Gerät)
+const SYNC_KEYS = ['saved', 'hist', 'subs', 'ccPref', 'audioPref', 'sbOn', 'sbCats', 'lenMode', 'dateMode', 'noShorts'];
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    if (SYNC_KEYS.includes(k) && !(window.SYNC && SYNC.quiet)) {
+      try { const t = JSON.parse(localStorage.getItem('syncT') || '{}'); t[k] = Date.now(); localStorage.setItem('syncT', JSON.stringify(t)); } catch {}
+      if (typeof syncSoon === 'function') syncSoon(k === 'hist' ? 60000 : 3000);
+    }
+  }
 };
 
 // ---------- Hilfen ----------
@@ -268,6 +323,8 @@ function parseInput(raw) {
     else if ((m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/))) r.v = m[1];
   } else if (u.origin === location.origin) {
     if (p.get('url')) return Object.assign(parseInput(p.get('url')) || {}, pickParams(p));
+    const shared = (p.get('text') || '').match(/https?:\/\/\S+/); // Teilen-Menü am Handy
+    if (shared) return parseInput(shared[0]);
     r.v = p.get('v');
   } else return null;
   Object.assign(r, pickParams(p));
@@ -604,21 +661,33 @@ function showWarn(box, msg) { box.innerHTML = '<div class="warn"></div>'; box.fi
 const LEN_MIN = 20 * 60;
 let lenMode = store.get('lenMode', 'all');
 const lastLists = {};
+let dateMode = store.get('dateMode', 'all');
+const DATE_MAX = { day: 1, week: 7, month: 31, year: 366 };
 function lenOk(it) {
-  if (lenMode === 'all' || it.dur == null) return true; // unbekannte Länge nie verstecken
-  return lenMode === 'short' ? it.dur <= LEN_MIN : it.dur > LEN_MIN;
+  if (lenMode !== 'all' && it.dur != null && (lenMode === 'short' ? it.dur > LEN_MIN : it.dur <= LEN_MIN)) return false; // unbekannte Länge nie verstecken
+  if (dateMode !== 'all' && !it.fromSearch) { // Suchergebnisse filtert YouTube schon selbst
+    if (!it.date) return false;
+    if ((Date.now() - new Date(it.date)) / 864e5 > DATE_MAX[dateMode]) return false;
+  }
+  return true;
 }
-function lenUi() { document.querySelectorAll('#lenFilter button').forEach(b => b.classList.toggle('on', b.dataset.len === lenMode)); }
-document.querySelectorAll('#lenFilter button').forEach(b => b.onclick = () => {
-  lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi();
-  Object.entries(lastLists).forEach(([id, [arr, fn]]) => videoList($(id), arr, fn));
+function lenUi() {
+  document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.classList.toggle('on', b.dataset.len === lenMode));
+  document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.classList.toggle('on', b.dataset.when === dateMode));
+}
+const relist = () => Object.entries(lastLists).forEach(([id, [arr, fn]]) => videoList($(id), arr, fn));
+document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.onclick = () => { lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi(); relist(); });
+document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.onclick = () => {
+  dateMode = b.dataset.when; store.set('dateMode', dateMode); lenUi();
+  if (lastSearch && $('panelHead').style.display === 'none') $('searchForm').requestSubmit(); // Suche mit neuem Zeitraum wiederholen
+  relist();
 });
 lenUi();
 function videoList(box, all, subFn) {
   lastLists[box.id] = [all, subFn];
   const arr = all.filter(lenOk), hidden = all.length - arr.length;
   box.innerHTML = '';
-  if (!arr.length) { box.innerHTML = '<div class="none">' + (hidden ? 'Alle ' + hidden + ' Videos sind ' + (lenMode === 'short' ? 'länger' : 'kürzer') + ' als 20 Minuten (Filter oben).' : 'Nichts gefunden.') + '</div>'; return; }
+  if (!arr.length) { box.innerHTML = '<div class="none">' + (hidden ? 'Alle ' + hidden + ' Videos passen nicht zum Filter oben (Länge/Zeitraum).' : 'Nichts gefunden.') + '</div>'; return; }
   arr.forEach(it => {
     const d = document.createElement('div'); d.className = 'item'; d.style.gridTemplateColumns = '96px 1fr';
     d.innerHTML = '<img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div>';
@@ -628,17 +697,20 @@ function videoList(box, all, subFn) {
     d.onclick = () => play({ v: it.v, title: it.title });
     box.appendChild(d);
   });
-  if (hidden) { const n = document.createElement('div'); n.className = 'none'; n.textContent = hidden + ' ' + (lenMode === 'short' ? 'längere' : 'kürzere').replace(/e$/, hidden === 1 ? 'es' : 'e') + (hidden === 1 ? ' Video' : ' Videos') + ' ausgeblendet (Filter ⏱ oben).'; box.appendChild(n); }
+  if (hidden) { const n = document.createElement('div'); n.className = 'none'; n.textContent = hidden + (hidden === 1 ? ' Video' : ' Videos') + ' ausgeblendet (Filter oben).'; box.appendChild(n); }
 }
+let lastSearch = '';
 const fmtViews = n => n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio. Aufrufe' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd. Aufrufe' : n + ' Aufrufe';
 $('searchForm').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim(); if (!q) return;
+  lastSearch = q;
   if (/^https?:|youtu/.test(q)) { play(parseInput(q)); return; }
   $('panelHead').style.display = 'none';
   $('searchRes').innerHTML = '<div class="none">Sucht …</div>';
   try {
-    const res = await api('search?q=' + encodeURIComponent(q));
+    const res = await api('search?q=' + encodeURIComponent(q) + (dateMode !== 'all' ? '&when=' + dateMode : ''));
+    if (dateMode !== 'all') res.forEach(it => it.fromSearch = true);
     videoList($('searchRes'), res, it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));
   } catch (err) { showWarn($('searchRes'), err.message); }
 };
@@ -906,7 +978,7 @@ $('chanBtn').onclick = async () => {
     b.title = isSub ? 'Schon in deinen Abos' : 'Kanal zu deinen Abos hinzufügen';
     b.onclick = () => { if (!subs().some(x => x.id === d.id)) { store.set('subs', subs().concat({ id: d.id, name: d.name }).sort((a, c) => a.name.localeCompare(c.name, 'de'))); renderSubs(); feedAt = 0; toast(d.name + ' hinzugefügt'); b.textContent = '✓ Abo'; } };
     showPanel('👤 ' + d.name, b);
-    videoList($('searchRes'), d.videos, it => [it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));
+    videoList($('searchRes'), d.videos, it => [it.dur ? fmt(it.dur) : '', fmtViews(it.views), it.date ? ago(it.date) : ''].filter(Boolean).join(' · '));
   } catch (err) { showPanel('👤 Kanal'); showWarn($('searchRes'), err.message); }
 };
 $('plBtn').onclick = async () => {
@@ -992,7 +1064,7 @@ function surShow(shuffle) {
     list.sort((a, b) => w(b) - w(a));
   }
   list.sort((a, b) => seen.has(a.v) - seen.has(b.v)); // Ungesehenes zuerst
-  videoList($('searchRes'), list.slice(0, 30), it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views), seen.has(it.v) ? '✓ gesehen' : ''].filter(Boolean).join(' · '));
+  videoList($('searchRes'), list.slice(0, 30), it => [it.channel, it.dur ? fmt(it.dur) : '', it.date ? ago(it.date) : '', seen.has(it.v) ? '✓ gesehen' : ''].filter(Boolean).join(' · '));
 }
 $('surBtn').onclick = async () => {
   if (!S.v) { toast('Erst ein Video abspielen'); return; }
@@ -1098,6 +1170,109 @@ function toggleTheater(force) {
 }
 $('theater').onclick = () => toggleTheater();
 toggleTheater(store.get('theater', false));
+
+// ---------- Abgleich zwischen Geräten über eine private GitHub-Notiz (Gist) ----------
+const GH = 'https://api.github.com', GIST_FILE = 'video-player.json', GIST_DESC = 'video-player-sync';
+window.SYNC = { token: store.get('syncToken', null), gist: store.get('syncGist', null), timer: null, busy: false, again: false, last: 0, err: '' };
+async function gh(path, opt = {}) {
+  const r = await fetch(GH + path, Object.assign({}, opt, { cache: 'no-store', headers: Object.assign({ Authorization: 'token ' + SYNC.token, Accept: 'application/vnd.github+json' }, opt.body ? { 'Content-Type': 'application/json' } : {}) }));
+  if (r.status === 401) throw new Error('Schlüssel ungültig oder abgelaufen');
+  if (r.status === 404) throw new Error('Notiz nicht gefunden (Schlüssel braucht das Recht „gist“)');
+  if (!r.ok) throw new Error('GitHub antwortet mit Fehler ' + r.status);
+  return r.json();
+}
+const readLocal = k => { try { const v = localStorage.getItem(k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } };
+function writeLocal(k, v) { SYNC.quiet = true; store.set(k, v); SYNC.quiet = false; }
+async function readRemote() {
+  const g = await gh('/gists/' + SYNC.gist);
+  const f = g.files && g.files[GIST_FILE];
+  if (!f) return { t: {}, data: {} };
+  const txt = f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content;
+  try { const d = JSON.parse(txt); return { t: d.t || {}, data: d.data || {} }; } catch { return { t: {}, data: {} }; }
+}
+const writeRemote = out => gh('/gists/' + SYNC.gist, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(Object.assign({ v: 1, at: Date.now() }, out)) } } }) });
+// Listen beim ersten Verbinden zusammenführen statt überschreiben
+function unionBy(a, b, keyFn, newer) {
+  const m = new Map();
+  [...(b || []), ...(a || [])].forEach(it => { const k = keyFn(it), o = m.get(k); m.set(k, o && newer ? newer(o, it) : (o || it)); });
+  return [...m.values()];
+}
+function mergeFirst(k, local, remote) {
+  if (remote === undefined) return local; if (local === undefined) return remote;
+  if (k === 'saved') return unionBy(local, remote, key);
+  if (k === 'subs') return unionBy(local, remote, x => x.id).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  if (k === 'hist') return unionBy(local, remote, x => x.v, (a, b) => (b.at || 0) > (a.at || 0) ? b : a).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 200);
+  return remote; // Einstellungen: was schon in der Notiz steht, gilt
+}
+async function syncNow(first = false) {
+  if (!SYNC.token || !SYNC.gist) return;
+  if (SYNC.busy) { SYNC.again = true; return; }
+  SYNC.busy = true; syncUi();
+  try {
+    const remote = await readRemote(), lt = store.get('syncT', {});
+    const out = { t: Object.assign({}, remote.t), data: Object.assign({}, remote.data) };
+    let changedLocal = false, changedRemote = false;
+    for (const k of SYNC_KEYS) {
+      const lv = readLocal(k), rv = remote.data[k], lT = lt[k] || 0, rT = remote.t[k] || 0;
+      if (first) {
+        const m = mergeFirst(k, lv, rv); if (m === undefined) continue;
+        const now = Date.now();
+        if (JSON.stringify(m) !== JSON.stringify(lv)) { writeLocal(k, m); changedLocal = true; }
+        if (JSON.stringify(m) !== JSON.stringify(rv)) { out.data[k] = m; changedRemote = true; }
+        out.t[k] = lt[k] = now;
+      } else if (rT > lT && rv !== undefined) { writeLocal(k, rv); lt[k] = rT; changedLocal = true; }
+      else if (lT > rT && lv !== undefined) { out.data[k] = lv; out.t[k] = lT; changedRemote = true; }
+    }
+    localStorage.setItem('syncT', JSON.stringify(lt));
+    if (changedRemote) await writeRemote(out);
+    if (changedLocal) syncApply();
+    SYNC.last = Date.now(); SYNC.err = '';
+  } catch (e) { SYNC.err = e.message; }
+  finally { SYNC.busy = false; syncUi(); if (SYNC.again) { SYNC.again = false; syncSoon(2000); } }
+}
+// Nach einer Änderung kurz warten und dann hochladen (Verlauf seltener, der ändert sich beim Schauen laufend)
+function syncSoon(ms) {
+  if (!window.SYNC || !SYNC.token) return;
+  clearTimeout(SYNC.timer); SYNC.timer = setTimeout(() => syncNow(), ms);
+}
+// Geänderte Daten aus der Notiz sofort sichtbar machen
+function syncApply() {
+  try { render(); renderSubs(); feedAt = 0; updateSaveBtn(); } catch {}
+  try { sb.on = store.get('sbOn', true); sb.cats = store.get('sbCats', SB_DEFAULT); sbSettings(); sbRender(); } catch {}
+  try { cc.pref = store.get('ccPref', cc.pref); ccRender(); } catch {}
+  try { dub.pref = store.get('audioPref', null); } catch {}
+  try { lenMode = store.get('lenMode', 'all'); dateMode = store.get('dateMode', 'all'); lenUi(); $('noShorts').checked = store.get('noShorts', true); } catch {}
+}
+function syncUi() {
+  const box = $('syncBox'); if (!box) return;
+  const on = !!(SYNC.token && SYNC.gist);
+  $('syncOff').style.display = on ? 'none' : '';
+  $('syncOn').style.display = on ? '' : 'none';
+  $('syncState').textContent = SYNC.busy ? '🔄 gleicht ab …' : SYNC.err ? '⚠️ ' + SYNC.err : SYNC.last ? '✓ abgeglichen ' + new Date(SYNC.last).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '✓ verbunden';
+  $('syncDot').textContent = on ? (SYNC.err ? '⚠️' : SYNC.busy ? '🔄' : '') : '';
+}
+$('syncConnect').onclick = async () => {
+  const t = $('syncToken').value.trim(); if (!t) { toast('Erst den Schlüssel einfügen'); return; }
+  SYNC.token = t; SYNC.err = ''; $('syncState').textContent = 'verbindet …';
+  try {
+    const list = await gh('/gists?per_page=100');
+    let g = list.find(x => x.description === GIST_DESC);
+    if (!g) g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: GIST_DESC, public: false, files: { [GIST_FILE]: { content: '{"v":1,"t":{},"data":{}}' } } }) });
+    SYNC.gist = g.id; store.set('syncToken', t); store.set('syncGist', g.id); $('syncToken').value = '';
+    await syncNow(true); toast(SYNC.err ? 'Abgleich: ' + SYNC.err : 'Verbunden – Listen abgeglichen');
+  } catch (e) { SYNC.token = null; SYNC.err = e.message; syncUi(); $('syncOff').style.display = ''; toast(e.message); }
+};
+$('syncNowBtn').onclick = () => syncNow();
+$('syncDisconnect').onclick = () => { SYNC.token = SYNC.gist = null; store.set('syncToken', null); store.set('syncGist', null); syncUi(); toast('Abgleich getrennt (Listen bleiben auf diesem Gerät)'); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+setInterval(() => { if (!document.hidden) syncNow(); }, 120000);
+syncUi();
+if (SYNC.token && SYNC.gist) syncNow();
+
+// ---------- Handy: Steuerleiste ----------
+$('ctlBack').onclick = () => seekBy(-10);
+$('ctlPlay').onclick = () => togglePlay();
+$('ctlFwd').onclick = () => seekBy(10);
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
 

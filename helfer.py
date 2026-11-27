@@ -36,9 +36,17 @@ def cached(key, ttl, fn):
     return val
 
 
-def search(q):
-    with yt_dlp.YoutubeDL(YDL_OPTS) as ydl:
-        info = ydl.extract_info("ytsearch25:" + q, download=False)
+# YouTube-Suchfilter "Upload-Datum" (so wie in der YouTube-Suche)
+WHEN_SP = {"day": "EgIIAg%3D%3D", "week": "EgIIAw%3D%3D", "month": "EgIIBA%3D%3D", "year": "EgIIBQ%3D%3D"}
+
+
+def search(q, when=""):
+    with yt_dlp.YoutubeDL(dict(YDL_OPTS, playlistend=25)) as ydl:
+        if when in WHEN_SP:
+            info = ydl.extract_info("https://www.youtube.com/results?search_query=%s&sp=%s"
+                                    % (urllib.parse.quote_plus(q), WHEN_SP[when]), download=False)
+        else:
+            info = ydl.extract_info("ytsearch25:" + q, download=False)
     out = []
     for e in info.get("entries") or []:
         if not e or not e.get("id") or len(e["id"]) != 11:
@@ -161,12 +169,35 @@ def audio_url(v, lang):
     return cached("au:%s:%s" % (v, lang), 3 * 3600, load)
 
 
+def _iso(ts):
+    if not ts:
+        return None
+    return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(ts))
+
+
+_AGO = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
+
+
+def _ago_to_iso(text):
+    """'3 years ago' / 'Streamed 2 weeks ago' -> ungefaehres Datum."""
+    import re
+    m = re.search(r"(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago", text or "")
+    return _iso(time.time() - int(m.group(1)) * _AGO[m.group(2)]) if m else None
+
+
 def channel_videos(cid):
     def load():
         with yt_dlp.YoutubeDL(dict(YDL_OPTS, playlistend=60)) as ydl:
             i = ydl.extract_info("https://www.youtube.com/channel/%s/videos" % cid, download=False)
-        vids = [{"v": e["id"], "title": e.get("title") or "", "dur": e.get("duration"), "views": e.get("view_count")}
+        vids = [{"v": e["id"], "title": e.get("title") or "", "dur": e.get("duration"), "views": e.get("view_count"),
+                 "date": _iso(e.get("timestamp"))}
                 for e in i.get("entries") or [] if e and e.get("id")]
+        # Datum: genau aus dem Kanal-Feed (neueste 15); aeltere Videos sind hoechstens so alt wie das letzte bekannte
+        feed_dates = {x["v"]: x["date"] for x in (_safe(channel_feed, cid) or [])}
+        last = None
+        for x in vids:
+            x["date"] = feed_dates.get(x["v"]) or x["date"] or last
+            last = x["date"] or last
         return {"id": cid, "name": i.get("channel") or i.get("uploader") or i.get("title"), "videos": vids}
     return cached("cv:" + cid, 600, load)
 
@@ -238,7 +269,7 @@ def related(v):
                 for part in dm.group(1).split(":"):
                     dur = dur * 60 + int(part)
             out.append({"v": l["contentId"], "title": meta.get("title", {}).get("content", ""), "channel": name,
-                        "channelId": cm.group(1) if cm else "", "dur": dur})
+                        "channelId": cm.group(1) if cm else "", "dur": dur, "date": _ago_to_iso(s)})
         return out
     return cached("rel:" + v, 3600, load)
 
@@ -289,7 +320,7 @@ def similar(v):
         if per.get(k, 0) >= 2:
             continue
         per[k] = per.get(k, 0) + 1
-        (out if e["score"] >= 2 else rest).append({x: e.get(x) for x in ("v", "title", "channel", "channelId", "dur", "views", "score")})
+        (out if e["score"] >= 2 else rest).append({x: e.get(x) for x in ("v", "title", "channel", "channelId", "dur", "views", "score", "date")})
     return {"channel": info.get("channel"), "items": (out + rest)[:40]}
 
 
@@ -365,9 +396,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({"ok": True, "ytdlp": yt_dlp.version.__version__})
             elif u.path == "/api/search":
                 term = (q.get("q") or [""])[0].strip()
+                when = (q.get("when") or [""])[0]
                 if not term:
                     return self.send_json([])
-                self.send_json(cached("s:" + term.lower(), 1800, lambda: search(term)))
+                self.send_json(cached("s:%s:%s" % (when, term.lower()), 1800, lambda: search(term, when)))
             elif u.path == "/api/channel":
                 self.send_json(resolve_channel((q.get("url") or [""])[0]))
             elif u.path == "/api/info":
