@@ -54,6 +54,11 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
   Darunter stehen die neuesten Videos aller eingetragenen Kanäle, neueste zuerst (Shorts lassen sich ausblenden).
 - Diese Abos gehören nur dem Player, nicht deinem YouTube-Konto (bewusst ohne Login).
 
+## ⏱ Längenfilter
+
+Über den Listen in *Suche* und *Abos* (gilt auch für 👤 Kanal und 🎁 Überraschung): **Alle**, **bis 20 Min** oder **über 20 Min**.
+Die Wahl bleibt gespeichert; unten in der Liste steht, wie viele Videos ausgeblendet sind.
+
 ## Untertitel & Sprache
 
 Kasten **Untertitel & Sprache** unter dem Abschnitt (wie der Abschnitt per Klick auf die Überschrift ein-/ausklappbar):

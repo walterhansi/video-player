@@ -99,7 +99,10 @@ def feed(ids):
     ids = [i for i in ids if i.startswith("UC") and len(i) == 24][:200]
     with ThreadPoolExecutor(12) as pool:
         results = list(pool.map(lambda c: _safe(channel_feed, c), ids))
-    items = [it for r in results if r for it in r]
+        # Der Feed kennt keine Laengen -> aus der Videoliste des Kanals ergaenzen (fuer den Laengenfilter)
+        lists = list(pool.map(lambda c: _safe(channel_videos, c), ids))
+    durs = {x["v"]: x.get("dur") for l in lists if l for x in l["videos"]}
+    items = [dict(it, dur=durs.get(it["v"])) for r in results if r for it in r]
     items.sort(key=lambda x: x["date"], reverse=True)
     return items[:150]
 

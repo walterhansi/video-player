@@ -52,6 +52,7 @@ input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
 .fold.closed>.fold-body{display:none}
 .fold h3 .hint{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim);margin-left:auto}
 #ccLangs button.on,#ccSize button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#lenFilter{gap:4px;font-size:13px}#lenFilter button{padding:3px 9px;font-size:13px}
 .panel-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-weight:600}
 .panel-head span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-bottom:6px}
@@ -161,6 +162,12 @@ a{color:#7fb6ff}
         <button type="button" data-tab="saved" class="on">Merkliste</button>
         <button type="button" data-tab="hist">Verlauf</button>
         <button type="button" data-tab="help">Hilfe</button>
+      </div>
+      <div id="lenFilter" class="row" style="margin:0 0 8px;display:none" title="Nach Videolänge filtern">
+        <span class="lbl">⏱ Länge</span>
+        <button type="button" data-len="all">Alle</button>
+        <button type="button" data-len="short">bis 20 Min</button>
+        <button type="button" data-len="long">über 20 Min</button>
       </div>
       <div id="tab-search" style="display:none">
         <form class="side-in" id="searchForm"><input type="text" id="q" placeholder="Auf YouTube suchen …" autocomplete="off"><button type="submit">🔍</button></form>
@@ -512,6 +519,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   ['pl', 'search', 'subs', 'saved', 'hist', 'help'].forEach(t => $('tab-' + t).style.display = t === b.dataset.tab ? '' : 'none');
   store.set('tab', b.dataset.tab);
   if (b.dataset.tab === 'subs') loadFeed();
+  $('lenFilter').style.display = ['search', 'subs'].includes(b.dataset.tab) ? '' : 'none';
 });
 
 document.addEventListener('paste', e => {
@@ -581,9 +589,25 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString('de-DE');
 }
 function showWarn(box, msg) { box.innerHTML = '<div class="warn"></div>'; box.firstChild.textContent = msg; }
-function videoList(box, arr, subFn) {
+// ---------- Längenfilter (Suche, Abos, Kanal, Überraschung) ----------
+const LEN_MIN = 20 * 60;
+let lenMode = store.get('lenMode', 'all');
+const lastLists = {};
+function lenOk(it) {
+  if (lenMode === 'all' || it.dur == null) return true; // unbekannte Länge nie verstecken
+  return lenMode === 'short' ? it.dur <= LEN_MIN : it.dur > LEN_MIN;
+}
+function lenUi() { document.querySelectorAll('#lenFilter button').forEach(b => b.classList.toggle('on', b.dataset.len === lenMode)); }
+document.querySelectorAll('#lenFilter button').forEach(b => b.onclick = () => {
+  lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi();
+  Object.entries(lastLists).forEach(([id, [arr, fn]]) => videoList($(id), arr, fn));
+});
+lenUi();
+function videoList(box, all, subFn) {
+  lastLists[box.id] = [all, subFn];
+  const arr = all.filter(lenOk), hidden = all.length - arr.length;
   box.innerHTML = '';
-  if (!arr.length) { box.innerHTML = '<div class="none">Nichts gefunden.</div>'; return; }
+  if (!arr.length) { box.innerHTML = '<div class="none">' + (hidden ? 'Alle ' + hidden + ' Videos sind ' + (lenMode === 'short' ? 'länger' : 'kürzer') + ' als 20 Minuten (Filter oben).' : 'Nichts gefunden.') + '</div>'; return; }
   arr.forEach(it => {
     const d = document.createElement('div'); d.className = 'item'; d.style.gridTemplateColumns = '96px 1fr';
     d.innerHTML = '<img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div>';
@@ -593,6 +617,7 @@ function videoList(box, arr, subFn) {
     d.onclick = () => play({ v: it.v, title: it.title });
     box.appendChild(d);
   });
+  if (hidden) { const n = document.createElement('div'); n.className = 'none'; n.textContent = hidden + ' ' + (lenMode === 'short' ? 'längere' : 'kürzere').replace(/e$/, hidden === 1 ? 'es' : 'e') + (hidden === 1 ? ' Video' : ' Videos') + ' ausgeblendet (Filter ⏱ oben).'; box.appendChild(n); }
 }
 const fmtViews = n => n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio. Aufrufe' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd. Aufrufe' : n + ' Aufrufe';
 $('searchForm').onsubmit = async e => {
@@ -641,7 +666,7 @@ async function loadFeed(force) {
     let items = await api('feed?ids=' + l.map(c => c.id).join(','));
     if ($('noShorts').checked) items = items.filter(i => !i.short);
     feedAt = Date.now();
-    videoList($('feedRes'), items, it => it.channel + ' · ' + ago(it.date));
+    videoList($('feedRes'), items, it => [it.channel, it.dur ? fmt(it.dur) : '', ago(it.date)].filter(Boolean).join(' · '));
   } catch (err) { showWarn($('feedRes'), err.message); }
 }
 
