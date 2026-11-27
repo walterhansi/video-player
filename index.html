@@ -279,12 +279,21 @@ const $ = id => document.getElementById(id);
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 // Diese Daten werden zwischen Geräten abgeglichen (Ansicht wie Breitbild oder eingeklappte Kästen bleibt pro Gerät)
 const SYNC_KEYS = ['saved', 'hist', 'subs', 'ccPref', 'audioPref', 'sbOn', 'sbCats', 'lenMode', 'dateMode', 'noShorts'];
+// Eigene Namen im Browser-Speicher: auf walterhansi.github.io liegen auch andere Apps (z. B. ao Reader)
+const NS = 'vp:';
+const LS = { get: k => localStorage.getItem(NS + k), set: (k, v) => localStorage.setItem(NS + k, v) };
+try { // einmalig: alte Daten ohne Namensvorsatz übernehmen – nur bei der eigenen Adresse localhost:8777
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !LS.get('migrated')) {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith(NS) && LS.get(k) == null) LS.set(k, localStorage.getItem(k)); }
+    LS.set('migrated', '1');
+  }
+} catch {}
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  get(k, d) { try { const v = LS.get(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    try { LS.set(k, JSON.stringify(v)); } catch {}
     if (SYNC_KEYS.includes(k) && !(window.SYNC && SYNC.quiet)) {
-      try { const t = JSON.parse(localStorage.getItem('syncT') || '{}'); t[k] = Date.now(); localStorage.setItem('syncT', JSON.stringify(t)); } catch {}
+      try { const t = JSON.parse(LS.get('syncT') || '{}'); t[k] = Date.now(); LS.set('syncT', JSON.stringify(t)); } catch {}
       if (typeof syncSoon === 'function') syncSoon(k === 'hist' ? 60000 : 3000);
     }
   }
@@ -1181,7 +1190,7 @@ async function gh(path, opt = {}) {
   if (!r.ok) throw new Error('GitHub antwortet mit Fehler ' + r.status);
   return r.json();
 }
-const readLocal = k => { try { const v = localStorage.getItem(k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } };
+const readLocal = k => { try { const v = LS.get(k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } };
 function writeLocal(k, v) { SYNC.quiet = true; store.set(k, v); SYNC.quiet = false; }
 async function readRemote() {
   const g = await gh('/gists/' + SYNC.gist);
@@ -1223,7 +1232,7 @@ async function syncNow(first = false) {
       } else if (rT > lT && rv !== undefined) { writeLocal(k, rv); lt[k] = rT; changedLocal = true; }
       else if (lT > rT && lv !== undefined) { out.data[k] = lv; out.t[k] = lT; changedRemote = true; }
     }
-    localStorage.setItem('syncT', JSON.stringify(lt));
+    LS.set('syncT', JSON.stringify(lt));
     if (changedRemote) await writeRemote(out);
     if (changedLocal) syncApply();
     SYNC.last = Date.now(); SYNC.err = '';

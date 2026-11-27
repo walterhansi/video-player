@@ -1,5 +1,5 @@
 // Hält die App-Dateien im Speicher: Start ist sofort da, auch wenn der kleine Server aus ist.
-const CACHE = 'player-v23';
+const CACHE = 'player-v24';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,7 +8,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('player-') && k !== CACHE).map(k => caches.delete(k)))) // nur eigene alte Speicher löschen (andere Apps auf derselben Adresse nicht anfassen)
       .then(() => self.clients.claim())
   );
 });
