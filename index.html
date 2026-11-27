@@ -22,14 +22,16 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 input[type=text]{background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
 input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
-.wrap{max-width:1200px;margin:0 auto;padding:12px 16px 40px}
+.wrap{max-width:2400px;margin:0 auto;padding:10px 14px 40px}
 .top{display:flex;gap:8px;margin-bottom:12px}
 .top input{flex:1}
 .top .nav{padding:6px 10px;font-size:16px;line-height:1}
 .top .nav:disabled{opacity:.35;cursor:default}
-.main{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+body.theater .main{grid-template-columns:minmax(0,1fr)}
+body.theater .main>div:last-child{max-width:900px}
 @media (max-width:900px){.main{grid-template-columns:1fr}}
-#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9}
+#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;width:min(100%, calc((100vh - 70px) * 16 / 9));margin:0 auto}
 #stage:fullscreen{border-radius:0;aspect-ratio:auto}
 #player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
@@ -145,6 +147,7 @@ a{color:#7fb6ff}
       <div class="row" style="margin-top:12px">
         <button type="button" id="save">☆ Merken</button>
         <button type="button" id="copy" title="Link mit Abschnitt kopieren">🔗 Link kopieren</button>
+        <button type="button" id="theater" title="Breitbild: Video über die ganze Breite, Listen darunter (Taste T)">▭ Breit</button>
         <button type="button" id="fs" title="Vollbild (Taste F)">⛶ Vollbild</button>
         <button type="button" id="chanBtn" title="Weitere Videos dieses Kanals">👤 Kanal</button>
         <button type="button" id="plBtn" title="Playlists des Kanals, in denen dieses Video vorkommt">📃 Playlists</button>
@@ -206,7 +209,7 @@ a{color:#7fb6ff}
           <tr><td><kbd>R</kbd></td><td>Schleife an / aus</td></tr>
           <tr><td><kbd>C</kbd></td><td>Untertitel an / aus</td></tr>
           <tr><td><kbd>Z</kbd></td><td>SponsorBlock-Sprung rückgängig</td></tr>
-          <tr><td><kbd>F</kbd> · <kbd>M</kbd></td><td>Vollbild · Ton aus/an</td></tr>
+          <tr><td><kbd>F</kbd> · <kbd>T</kbd> · <kbd>M</kbd></td><td>Vollbild · Breitbild · Ton aus/an</td></tr>
           <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Playlist: nächstes / voriges</td></tr>
           <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>voriges / nächstes Video (wie im Browser; auch Maus-Seitentasten)</td></tr>
           <tr><td><kbd>Strg</kbd>+<kbd>V</kbd></td><td>Link einfügen und sofort abspielen</td></tr>
@@ -546,7 +549,7 @@ document.addEventListener('keydown', e => {
     ',': () => seekBy(-1), '.': () => seekBy(1),
     '-': () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(S.speed) - 1)]),
     '+': () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(S.speed) + 1)]),
-    s: setStartNow, e: setEndNow, a: playSection, r: toggleLoop, f: toggleFs,
+    s: setStartNow, e: setEndNow, a: playSection, r: toggleLoop, f: toggleFs, t: toggleTheater,
     m: () => { if (dub.lang) { $('dub').muted = !$('dub').muted; toast($('dub').muted ? 'Ton aus' : 'Ton an'); } else if (ready) player.isMuted() ? player.unMute() : player.mute(); },
     n: () => ready && player.nextVideo(), p: () => ready && player.previousVideo(), z: () => sbUndo(), c: () => ccToggle()
   }[k.length === 1 ? k.toLowerCase() : k];
@@ -1087,6 +1090,14 @@ setInterval(() => {
   const a = (cc.info.audio || []).find(x => x.code.split('-')[0] === dub.pref && !x.original);
   if (a) dubSet(a.code, false);
 }, 700);
+
+// ---------- Breitbild ----------
+function toggleTheater(force) {
+  const on = typeof force === 'boolean' ? force : !document.body.classList.contains('theater');
+  document.body.classList.toggle('theater', on); $('theater').classList.toggle('on', on); store.set('theater', on);
+}
+$('theater').onclick = () => toggleTheater();
+toggleTheater(store.get('theater', false));
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
 

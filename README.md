@@ -119,6 +119,7 @@ Die App nutzt den offiziellen YouTube-Player – und der zeigt Werbung, wenn der
 ## So geht's
 
 - **◀ ▶ Vor/Zurück**: links neben dem Eingabefeld – wie im Browser zwischen den zuletzt gespielten Videos wechseln. Das Video geht an der Stelle weiter, an der du es verlassen hast (samt Abschnitt). Auch mit **Alt+←/→** oder den Seitentasten der Maus.
+- **▭ Breit** (Taste **T**): Video über die ganze Fensterbreite, die Listen rutschen darunter. Nochmal drücken = zurück. Das Video wird nie höher als das Fenster.
 - **Kästen einklappen**: *Abschnitt*, *Untertitel & Sprache* und *Tempo* per Klick auf die Überschrift; zugeklappt steht rechts der aktuelle Stand.
 - **Link einfügen**: oben ins Feld – oder einfach irgendwo im Player **Strg+V**. Link aufs Fenster ziehen geht auch.
 - **Von YouTube herschicken**: Tab *Hilfe* → Knopf „▶ Im Player“ in die Lesezeichenleiste ziehen. Auf YouTube draufklicken → Video geht im Player an derselben Stelle weiter.
