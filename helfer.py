@@ -437,7 +437,60 @@ def weekly_update():
         pass
 
 
+RAW = "https://raw.githubusercontent.com/walterhansi/video-player/main/"
+APP_FILES = ["helfer.py", "index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png"]
+_restart = False
+
+
+def _file_hash(name):
+    import hashlib
+    try:
+        with open(os.path.join(ROOT, name), "rb") as f:
+            return hashlib.sha1(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def github_update():
+    """Holt den neuesten Stand der App von GitHub (GitHub ist die Quelle fuer alle Geraete).
+    Mit git-Ordner: git pull; sonst (z. B. Linux-Installation) die Dateien direkt laden.
+    Hat sich helfer.py geaendert, startet das Hilfsprogramm neu."""
+    global _restart
+    import subprocess
+    before = _file_hash("helfer.py")
+    try:
+        if os.path.isdir(os.path.join(ROOT, ".git")):
+            subprocess.run(["git", "-C", ROOT, "pull", "--ff-only", "-q"], timeout=120, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            for name in APP_FILES:
+                req = urllib.request.Request(RAW + name, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    data = r.read()
+                if data:
+                    tmp = os.path.join(ROOT, name + ".neu")
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp, os.path.join(ROOT, name))
+    except Exception:
+        return
+    if before and _file_hash("helfer.py") != before:
+        _restart = True
+        _server.shutdown()
+
+
+def updater():
+    weekly_update()
+    while True:
+        github_update()
+        time.sleep(24 * 3600)
+
+
+_server = None
+
+
 def main():
+    global _server
     host = HOST
     if "--host" in sys.argv:
         host = sys.argv[sys.argv.index("--host") + 1]
@@ -445,9 +498,17 @@ def main():
         srv = ThreadingHTTPServer((host, PORT), Handler)
     except OSError:
         sys.exit(0)  # laeuft schon
+    _server = srv
     import threading
-    threading.Thread(target=weekly_update, daemon=True).start()
+    threading.Thread(target=updater, daemon=True).start()
     srv.serve_forever()
+    srv.server_close()
+    if _restart:  # neue Version von helfer.py: sich selbst neu starten
+        if os.environ.get("INVOCATION_ID"):
+            sys.exit(3)  # unter systemd (Linux/Chromebook): systemd startet neu (Restart=on-failure)
+        import subprocess
+        subprocess.Popen([sys.executable] + sys.argv, cwd=ROOT,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0))
 
 
 if __name__ == "__main__":

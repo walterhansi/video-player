@@ -66,7 +66,9 @@ Update: dieselbe Zeile noch einmal ausführen.
 ## Hilfsprogramm
 
 `helfer.py` läuft unsichtbar im Hintergrund, liefert die App unter `localhost:8777` aus und holt Suchergebnisse,
-neue Videos der Abos, Kanal- und Playlist-Inhalte und Sprachen. Einmal pro Woche aktualisiert es yt-dlp selbst.
+neue Videos der Abos, Kanal- und Playlist-Inhalte und Sprachen. Einmal pro Woche aktualisiert es yt-dlp selbst,
+und **jeden Tag holt es den neuesten Stand der App von GitHub** (GitHub ist die Quelle für alle Geräte). Ändert sich dabei das
+Hilfsprogramm selbst, startet es sich neu.
 Abspielen, Merkliste und Verlauf gehen auch ohne.
 
 ## Suche und Abos
