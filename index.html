@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video-Player</title>
+<meta name="theme-color" content="#141418">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.google.com">
+<script async src="https://www.youtube.com/iframe_api"></script>
+<style>
+:root{--bg:#141418;--panel:#1d1d23;--line:#2c2c35;--text:#ececf1;--dim:#9a9aa8;--acc:#e62117;--ok:#3fb27f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#4a4a57}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+input[type=text]{background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 16px 40px}
+.top{display:flex;gap:8px;margin-bottom:12px}
+.top input{flex:1}
+.top .nav{padding:6px 10px;font-size:16px;line-height:1}
+.top .nav:disabled{opacity:.35;cursor:default}
+.main{display:grid;grid-template-columns:1fr 320px;gap:16px}
+@media (max-width:900px){.main{grid-template-columns:1fr}}
+#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9}
+#stage:fullscreen{border-radius:0;aspect-ratio:auto}
+#player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
+.title{margin:10px 2px 4px;font-weight:600;min-height:1.4em}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.time{width:82px;text-align:center}
+.lbl{color:var(--dim)}
+.sep{flex:0 0 1px;height:24px;background:var(--line);margin:0 4px}
+.tabs{display:flex;gap:4px;margin-bottom:8px}
+.tabs button{flex:1;padding:6px 4px;font-size:13px}
+.side-in{display:flex;gap:6px;margin-bottom:8px}.side-in input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.chip{font-size:12px;padding:2px 4px 2px 8px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}.chip b{font-weight:400;color:var(--dim);margin-left:4px;cursor:pointer}
+.warn{font-size:13px;color:#e8b04a;padding:6px 2px}
+.fold>h3{cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px}
+.fold>h3::before{content:'▾';font-size:11px;width:10px}
+.fold.closed>h3::before{content:'▸'}
+.fold.closed>h3{margin:0}
+.fold.closed>.fold-body{display:none}
+.fold h3 .hint{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim);margin-left:auto}
+#ccLangs button.on,#ccSize button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.panel-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-weight:600}
+.panel-head span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-bottom:6px}
+.list{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.item{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px;cursor:pointer}
+.item:hover{border-color:#4a4a57}
+.item.cur{border-color:var(--acc);background:#2a1a1c}
+.item .nr{font-size:12px;color:var(--dim);width:22px;text-align:right}
+.item img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:#000}
+.item .t{font-size:13px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.item .s{font-size:12px;color:var(--dim)}
+.item .x{background:none;border:0;color:var(--dim);padding:4px 6px}
+.item .x:hover{color:var(--text)}
+.none{color:var(--dim);font-size:13px;padding:6px 2px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a2a33;border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+.help{font-size:13px;color:var(--dim)}
+.help table{border-collapse:collapse;width:100%}
+.help td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.help td:first-child{white-space:nowrap;color:var(--text)}
+kbd{background:#0e0e12;border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace}
+a{color:#7fb6ff}
+.bm{display:inline-block;background:var(--acc);color:#fff;padding:4px 10px;border-radius:6px;text-decoration:none;margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="top" id="form">
+    <button type="button" class="nav" id="navBack" title="Voriges Video (Alt+←)" disabled>◀</button>
+    <button type="button" class="nav" id="navFwd" title="Nächstes Video (Alt+→)" disabled>▶</button>
+    <input type="text" id="url" placeholder="YouTube-Link oder Video-ID einfügen (Strg+V geht überall)" autocomplete="off" spellcheck="false">
+    <button class="primary" type="submit">Abspielen</button>
+  </form>
+
+  <div class="main">
+    <div>
+      <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
+      <div class="title" id="title"></div>
+
+      <div class="box fold" data-fold="sec">
+        <h3>Abschnitt <span class="hint" id="secHint"></span></h3>
+        <div class="row fold-body">
+          <span class="lbl">Start</span>
+          <input type="text" class="time" id="start" placeholder="0:00">
+          <button type="button" id="setStart" title="Aktuelle Stelle als Start (Taste S)">⟵ jetzt</button>
+          <span class="sep"></span>
+          <span class="lbl">Ende</span>
+          <input type="text" class="time" id="end" placeholder="–">
+          <button type="button" id="setEnd" title="Aktuelle Stelle als Ende (Taste E)">⟵ jetzt</button>
+          <span class="sep"></span>
+          <button type="button" id="loop" title="Abschnitt wiederholen (Taste R)">🔁 Schleife</button>
+          <button type="button" id="playSec" title="Abschnitt von vorn (Taste A)">▶ Abschnitt</button>
+          <button type="button" id="clearSec" title="Start und Ende löschen">✕</button>
+        </div>
+      </div>
+
+      <div class="box fold" data-fold="cc">
+        <h3>Untertitel &amp; Sprache <span class="hint" id="ccHint"></span></h3>
+        <div class="fold-body">
+          <div class="row" id="ccLangs"></div>
+          <div class="row">
+            <select id="ccMore" style="background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--text);max-width:220px"></select>
+            <span class="sep"></span>
+            <span class="lbl">Größe</span>
+            <span id="ccSize" class="row" style="margin:0;gap:4px"></span>
+            <span class="sep"></span>
+            <label class="lbl" style="font-size:13px" title="Bei jedem Video automatisch deine Sprache einschalten (übersetzt, wenn nötig)"><input type="checkbox" id="ccAuto"> immer einschalten</label>
+          </div>
+          <div class="row" id="ccAudio" style="font-size:13px"></div>
+        </div>
+      </div>
+
+      <div class="box fold" data-fold="speed">
+        <h3>Tempo <span class="hint" id="speedHint"></span></h3>
+        <div class="row fold-body" id="speeds"></div>
+      </div>
+
+      <div class="box">
+        <h3 style="display:flex;align-items:center;gap:8px">SponsorBlock <button type="button" id="sbOn" style="padding:1px 8px;font-size:12px">An</button>
+          <span style="flex:1"></span><details style="display:inline"><summary style="text-transform:none;letter-spacing:0;font-weight:400">Was überspringen?</summary></details></h3>
+        <div id="sbCats" style="display:none;margin:4px 0 6px"></div>
+        <div class="row" id="sbSegs" style="margin-top:4px"></div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button type="button" id="save">☆ Merken</button>
+        <button type="button" id="copy" title="Link mit Abschnitt kopieren">🔗 Link kopieren</button>
+        <button type="button" id="fs" title="Vollbild (Taste F)">⛶ Vollbild</button>
+        <button type="button" id="chanBtn" title="Weitere Videos dieses Kanals">👤 Kanal</button>
+        <button type="button" id="plBtn" title="Playlists des Kanals, in denen dieses Video vorkommt">📃 Playlists</button>
+        <button type="button" id="surBtn" title="Thematisch ähnliche Videos von anderen Kanälen">🎁 Überraschung</button>
+        <button type="button" id="openYt" title="Auf youtube.com öffnen">YouTube ↗</button>
+        <span id="plNav" style="display:none">
+          <span class="sep" style="display:inline-block;vertical-align:middle"></span>
+          <button type="button" id="prev" title="Voriges Video der Playlist (Taste P)">⏮</button>
+          <span class="lbl" id="plPos"></span>
+          <button type="button" id="next" title="Nächstes Video der Playlist (Taste N)">⏭</button>
+        </span>
+      </div>
+    </div>
+
+    <div>
+      <div class="tabs">
+        <button type="button" data-tab="pl" id="plTab" style="display:none">Playlist</button>
+        <button type="button" data-tab="search">Suche</button>
+        <button type="button" data-tab="subs">Abos</button>
+        <button type="button" data-tab="saved" class="on">Merkliste</button>
+        <button type="button" data-tab="hist">Verlauf</button>
+        <button type="button" data-tab="help">Hilfe</button>
+      </div>
+      <div id="tab-search" style="display:none">
+        <form class="side-in" id="searchForm"><input type="text" id="q" placeholder="Auf YouTube suchen …" autocomplete="off"><button type="submit">🔍</button></form>
+        <div id="panelHead" class="panel-head" style="display:none"></div>
+        <div id="searchRes" class="list"></div>
+      </div>
+      <div id="tab-subs" style="display:none">
+        <details id="subsBox"><summary>Kanäle verwalten (<span id="subCount">0</span>)</summary>
+          <form class="side-in" id="subForm"><input type="text" id="subIn" placeholder="Kanal-Link, @Name oder Video-Link" autocomplete="off"><button type="submit">+</button></form>
+          <div class="row" style="margin:0 0 8px"><button type="button" id="subCur">+ Kanal des laufenden Videos</button><label class="lbl" style="font-size:13px"><input type="checkbox" id="noShorts"> ohne Shorts</label></div>
+          <div class="chips" id="subList"></div>
+        </details>
+        <div id="feedRes" class="list"></div>
+      </div>
+      <div id="tab-pl" style="display:none">
+        <div class="panel-head" id="plHead"></div>
+        <div id="plItems" class="list"></div>
+      </div>
+      <div id="tab-saved" class="list"></div>
+      <div id="tab-hist" class="list" style="display:none"></div>
+      <div id="tab-help" class="help" style="display:none">
+        <table>
+          <tr><td><kbd>Leertaste</kbd> / <kbd>K</kbd></td><td>Abspielen / Pause</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>5 s zurück / vor</td></tr>
+          <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>10 s zurück / vor</td></tr>
+          <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>1 s zurück / vor</td></tr>
+          <tr><td><kbd>-</kbd> <kbd>+</kbd></td><td>langsamer / schneller</td></tr>
+          <tr><td><kbd>0</kbd>–<kbd>9</kbd></td><td>an 0 %–90 % springen</td></tr>
+          <tr><td><kbd>S</kbd> <kbd>E</kbd></td><td>jetzige Stelle als Start / Ende</td></tr>
+          <tr><td><kbd>A</kbd></td><td>Abschnitt von vorn</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Schleife an / aus</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Untertitel an / aus</td></tr>
+          <tr><td><kbd>Z</kbd></td><td>SponsorBlock-Sprung rückgängig</td></tr>
+          <tr><td><kbd>F</kbd> · <kbd>M</kbd></td><td>Vollbild · Ton aus/an</td></tr>
+          <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Playlist: nächstes / voriges</td></tr>
+          <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>voriges / nächstes Video (wie im Browser; auch Maus-Seitentasten)</td></tr>
+          <tr><td><kbd>Strg</kbd>+<kbd>V</kbd></td><td>Link einfügen und sofort abspielen</td></tr>
+        </table>
+        <p>Hat man ins Video geklickt, gehen die Tasten an YouTube selbst (fast gleich). Einmal neben das Video klicken, dann gelten wieder diese hier.</p>
+        <p><b>Von YouTube herschicken:</b> Diesen Knopf in die Lesezeichenleiste ziehen. Auf einem YouTube-Video draufklicken – das Video geht hier an derselben Stelle weiter.<br>
+          <a class="bm" id="bookmarklet" href="#">▶ Im Player</a></p>
+        <p>Zeiten gehen als <kbd>1:23</kbd>, <kbd>83</kbd>, <kbd>1:02:03</kbd> oder <kbd>1m23s</kbd>, auch mit Zehnteln (<kbd>1:23.5</kbd>).</p>
+        <p class="row"><button type="button" id="export">Listen sichern</button><button type="button" id="import">Listen laden</button></p>
+        <input type="file" id="importFile" accept="application/json" style="display:none">
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+// ---------- Hilfen ----------
+function parseTime(s) {
+  if (s == null) return null;
+  s = String(s).trim().toLowerCase();
+  if (!s) return null;
+  let m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:[.,]\d+)?)s?)?$/);
+  if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (parseFloat((m[3] || '0').replace(',', '.')));
+  const parts = s.replace(',', '.').split(':');
+  if (parts.length > 3 || parts.some(p => p === '' || isNaN(p))) return null;
+  return parts.reduce((a, p) => a * 60 + parseFloat(p), 0);
+}
+function fmt(t) {
+  if (t == null || isNaN(t)) return '';
+  t = Math.round(t * 10) / 10;
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  let ss = (Math.floor(s) < 10 ? '0' : '') + (Number.isInteger(s) ? s : s.toFixed(1));
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+function parseInput(raw) {
+  raw = (raw || '').trim();
+  if (!raw) return null;
+  if (/^[\w-]{11}$/.test(raw)) return { v: raw };
+  let u;
+  try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch { return null; }
+  const p = u.searchParams, r = {};
+  const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+  let m;
+  if (host === 'youtu.be') r.v = u.pathname.slice(1, 12);
+  else if (/youtube(-nocookie)?\.com$/.test(host)) {
+    if (p.get('v')) r.v = p.get('v');
+    else if ((m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/))) r.v = m[1];
+  } else if (u.origin === location.origin) {
+    if (p.get('url')) return Object.assign(parseInput(p.get('url')) || {}, pickParams(p));
+    r.v = p.get('v');
+  } else return null;
+  Object.assign(r, pickParams(p));
+  if (r.v && !/^[\w-]{11}$/.test(r.v)) delete r.v;
+  return (r.v || r.list) ? r : null;
+}
+function pickParams(p) {
+  const r = {};
+  const st = p.get('start') ?? p.get('t');
+  if (st != null && parseTime(st) != null) r.start = parseTime(st);
+  if (p.get('end') != null && parseTime(p.get('end')) != null) r.end = parseTime(p.get('end'));
+  if (p.get('loop') === '1') r.loop = true;
+  if (p.get('speed')) r.speed = parseFloat(p.get('speed'));
+  if (p.get('list') && /^[\w-]+$/.test(p.get('list'))) r.list = p.get('list');
+  return r;
+}
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
+const isField = el => !!(el && el.closest && el.closest('input,textarea'));
+const thumb = v => `https://i.ytimg.com/vi/${v}/mqdefault.jpg`;
+
+// ---------- Zustand ----------
+const S = { v: null, list: null, start: null, end: null, loop: false, speed: store.get('speed', 1), title: '' };
+let player = null, ready = false, pending = null, apiReady = false;
+
+window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) { const p = pending; pending = null; play(p); } };
+if (window.YT && YT.Player) apiReady = true; // Schnittstelle war schon vor diesem Skript geladen
+
+function makePlayer(opts) {
+  $('empty').style.display = 'none';
+  const vars = { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin, start: Math.floor(opts.start || 0) };
+  if (opts.list) { vars.listType = 'playlist'; vars.list = opts.list; vars.index = opts.index || 0; }
+  player = new YT.Player('player', {
+    host: 'https://www.youtube.com',
+    ...(opts.v ? { videoId: opts.v } : {}),
+    playerVars: vars,
+    events: {
+      onReady: () => { ready = true; applySpeed(); if (opts.start) player.seekTo(opts.start, true); player.playVideo(); if (pending) { const p = pending; pending = null; play(p); } },
+      onStateChange: onState,
+      onError: e => toast({ 2: 'Link ungültig', 5: 'Video kann hier nicht laufen', 100: 'Video nicht gefunden', 101: 'Besitzer erlaubt kein Einbetten', 150: 'Besitzer erlaubt kein Einbetten' }[e.data] || 'Fehler ' + e.data)
+    }
+  });
+}
+
+function play(opts, { fromHistory = false } = {}) {
+  if (!opts) { toast('Kein YouTube-Link erkannt'); return; }
+  try { navSnapshot(); } catch {} // Stelle des bisherigen Videos merken (für Zurück)
+  S.v = opts.v || null; S.list = opts.list || null;
+  S.start = opts.start ?? null; S.end = opts.end ?? null; S.loop = !!opts.loop;
+  if (opts.speed && SPEEDS.includes(opts.speed)) S.speed = opts.speed;
+  S.title = opts.title || '';
+  let at = opts._at ?? (S.start || 0);
+  if (opts._at == null && fromHistory && opts.pos && S.start == null) at = opts.pos;
+  syncUi();
+  $('title').textContent = S.title;
+  if (!apiReady) { pending = Object.assign({}, opts, { _at: at }); $('empty').textContent = 'Lädt …'; return; }
+  if (!player) { makePlayer(Object.assign({}, opts, { start: at })); return; }
+  if (!ready) { pending = Object.assign({}, opts, { _at: at }); return; }
+  if (S.list) player.loadPlaylist({ list: S.list, listType: 'playlist', index: opts.index || 0, startSeconds: at });
+  else player.loadVideoById({ videoId: S.v, startSeconds: at });
+  applySpeed();
+}
+
+function onState(e) {
+  if (e.data === YT.PlayerState.PLAYING) {
+    const d = player.getVideoData ? player.getVideoData() : {};
+    if (d && d.video_id) {
+      if (d.video_id !== S.v) { S.v = d.video_id; }
+      S.title = d.title || S.title; $('title').textContent = S.title;
+      addHistory(); navSeen(d.video_id);
+    }
+    applySpeed();
+    syncUrl(); plUi();
+  }
+  if (e.data === YT.PlayerState.ENDED && S.loop && S.end == null) { player.seekTo(S.start || 0, true); player.playVideo(); }
+}
+
+// Abschnitt überwachen: Ende stoppt bzw. springt zurück
+setInterval(() => {
+  if (!ready || !player.getPlayerState || player.getPlayerState() !== 1 || S.end == null) return;
+  const t = player.getCurrentTime();
+  if (t >= S.end && t < S.end + 1.5) {
+    if (S.loop) player.seekTo(S.start || 0, true);
+    else { player.pauseVideo(); player.seekTo(S.end, true); }
+  }
+}, 50);
+
+// Stelle im Verlauf merken
+setInterval(() => {
+  if (!ready || !S.v || !player.getCurrentTime || player.getPlayerState() !== 1) return;
+  const h = store.get('hist', []); const it = h.find(x => x.v === S.v);
+  if (it) { it.pos = Math.floor(player.getCurrentTime()); it.dur = Math.floor(player.getDuration() || 0); store.set('hist', h); }
+}, 5000);
+
+function applySpeed() {
+  if (ready && player.setPlaybackRate) player.setPlaybackRate(S.speed);
+  document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.s === S.speed));
+  if ($('speedHint')) $('speedHint').textContent = String(S.speed).replace('.', ',') + '×';
+}
+function setSpeed(s) { S.speed = s; store.set('speed', s); applySpeed(); syncUrl(); toast('Tempo ' + String(s).replace('.', ',') + '×'); }
+
+function syncUi() {
+  $('start').value = fmt(S.start); $('end').value = fmt(S.end);
+  $('loop').classList.toggle('on', S.loop);
+  applySpeed(); syncUrl(); updateSaveBtn();
+}
+function shareUrl() {
+  const p = new URLSearchParams();
+  if (S.v) p.set('v', S.v);
+  if (S.list) p.set('list', S.list);
+  if (S.start != null) p.set('start', Math.round(S.start * 10) / 10);
+  if (S.end != null) p.set('end', Math.round(S.end * 10) / 10);
+  if (S.loop) p.set('loop', '1');
+  if (S.speed !== 1) p.set('speed', S.speed);
+  return location.origin + location.pathname + (p.toString() ? '?' + p : '');
+}
+function syncUrl() { if (S.v || S.list) history.replaceState(null, '', shareUrl()); }
+function plUi() {
+  const pl = S.list && ready && player.getPlaylist ? player.getPlaylist() : null;
+  $('plNav').style.display = pl && pl.length ? '' : 'none';
+  if (pl && pl.length) $('plPos').textContent = (player.getPlaylistIndex() + 1) + ' / ' + pl.length;
+  plShow();
+}
+
+// ---------- Inhalt der laufenden Playlist ----------
+const plc = { id: null, data: null, loading: false };
+async function plShow() {
+  const tab = $('plTab');
+  if (!S.list) {
+    tab.style.display = 'none'; plc.id = null;
+    if (tab.classList.contains('on')) document.querySelector('.tabs button[data-tab="saved"]').click();
+    return;
+  }
+  const first = tab.style.display === 'none';
+  tab.style.display = '';
+  if (first) tab.click();
+  if (plc.id !== S.list) {
+    plc.id = S.list; plc.data = null;
+    $('plHead').textContent = '📃 Playlist wird geladen …'; $('plItems').innerHTML = '';
+    const id = S.list;
+    try { const d = await api('playlist?id=' + encodeURIComponent(id)); if (plc.id === id) plc.data = d; }
+    catch {
+      // ohne Hilfsprogramm: nur Vorschaubilder aus der Playlist des Players
+      const ids = ready && player.getPlaylist ? player.getPlaylist() || [] : [];
+      if (plc.id === id) plc.data = { title: 'Playlist', channel: '', items: ids.map(v => ({ v, title: '' })) };
+    }
+  }
+  plRender();
+}
+function plRender() {
+  if (!plc.data) return;
+  const d = plc.data, idx = ready && player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
+  const curV = S.v;
+  $('plHead').innerHTML = '';
+  const t = document.createElement('span'); t.textContent = '📃 ' + (d.title || 'Playlist') + (d.channel ? ' · ' + d.channel : ''); t.title = t.textContent;
+  const n = document.createElement('span'); n.className = 'lbl'; n.style.cssText = 'flex:none;white-space:nowrap;font-weight:400';
+  n.textContent = (idx >= 0 ? (idx + 1) + ' / ' : '') + d.items.length;
+  $('plHead').append(t, n);
+  const box = $('plItems');
+  if (!box.children.length || box.dataset.id !== plc.id) {
+    box.innerHTML = ''; box.dataset.id = plc.id;
+    d.items.forEach((it, i) => {
+      const el = document.createElement('div'); el.className = 'item'; el.style.gridTemplateColumns = '22px 96px 1fr';
+      el.innerHTML = '<span class="nr"></span><img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div>';
+      el.querySelector('.nr').textContent = i + 1;
+      el.querySelector('img').src = thumb(it.v);
+      el.querySelector('.t').textContent = it.title || it.v;
+      el.querySelector('.s').textContent = [it.dur ? fmt(it.dur) : '', it.channel && it.channel !== d.channel ? it.channel : ''].filter(Boolean).join(' · ');
+      el.dataset.v = it.v;
+      el.onclick = () => {
+        const pl = ready && player.getPlaylist ? player.getPlaylist() || [] : [];
+        const at = pl.indexOf(it.v);
+        if (at >= 0 && S.list === plc.id) { S.start = S.end = null; S.loop = false; syncUi(); player.playVideoAt(at); }
+        else play({ v: it.v, list: plc.id, index: i });
+      };
+      box.appendChild(el);
+    });
+  }
+  let curEl = null;
+  const useIdx = idx >= 0 && d.items[idx] && d.items[idx].v === curV;
+  [...box.children].forEach((el, i) => { const on = useIdx ? i === idx : (!curEl && el.dataset.v === curV); el.classList.toggle('cur', on); if (on) curEl = el; });
+  if (curEl && $('tab-pl').style.display !== 'none') {
+    const r = curEl.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top || r.bottom > b.bottom) curEl.scrollIntoView({ block: 'center' });
+  }
+}
+const now = () => ready && player.getCurrentTime ? Math.round(player.getCurrentTime() * 10) / 10 : null;
+function seekBy(d) { if (ready) player.seekTo(Math.max(0, player.getCurrentTime() + d), true); }
+function togglePlay() { if (!ready) return; player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo(); }
+function setStartNow() { const t = now(); if (t == null) return; S.start = t; if (S.end != null && S.end <= t) S.end = null; syncUi(); toast('Start ' + fmt(t)); }
+function setEndNow() { const t = now(); if (t == null) return; if (S.start != null && t <= S.start) { toast('Ende muss nach dem Start liegen'); return; } S.end = t; syncUi(); toast('Ende ' + fmt(t)); }
+function playSection() { if (!ready) return; player.seekTo(S.start || 0, true); player.playVideo(); }
+function toggleLoop() { S.loop = !S.loop; syncUi(); toast(S.loop ? 'Schleife an' : 'Schleife aus'); }
+function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen().catch(() => {}); }
+
+// ---------- Merkliste & Verlauf ----------
+const key = it => it.v + '|' + (it.start ?? '') + '|' + (it.end ?? '');
+function curEntry() { return { v: S.v, list: S.list, title: S.title || S.v, start: S.start, end: S.end, loop: S.loop, speed: S.speed }; }
+function updateSaveBtn() {
+  const on = S.v && store.get('saved', []).some(x => key(x) === key(curEntry()));
+  $('save').textContent = on ? '★ Gemerkt' : '☆ Merken'; $('save').classList.toggle('on', !!on);
+}
+function toggleSave() {
+  if (!S.v) return;
+  let l = store.get('saved', []); const k = key(curEntry());
+  if (l.some(x => key(x) === k)) { l = l.filter(x => key(x) !== k); toast('Aus Merkliste entfernt'); }
+  else { l.unshift(curEntry()); toast('Gemerkt'); }
+  store.set('saved', l); updateSaveBtn(); render();
+}
+function addHistory() {
+  let h = store.get('hist', []); const old = h.find(x => x.v === S.v);
+  h = h.filter(x => x.v !== S.v);
+  h.unshift({ v: S.v, list: S.list, title: S.title || S.v, pos: old ? old.pos : 0, dur: old ? old.dur : 0, at: Date.now() });
+  store.set('hist', h.slice(0, 200)); render();
+}
+function render() {
+  const mk = (arr, kind) => {
+    const box = $('tab-' + kind); box.innerHTML = '';
+    if (!arr.length) { box.innerHTML = `<div class="none">${kind === 'saved' ? 'Noch nichts gemerkt. ☆ Merken speichert Video samt Abschnitt.' : 'Noch nichts angesehen.'}</div>`; return; }
+    arr.forEach((it, i) => {
+      const d = document.createElement('div'); d.className = 'item';
+      let sub = '';
+      if (kind === 'saved') { if (it.start != null || it.end != null) sub = fmt(it.start || 0) + ' – ' + (it.end != null ? fmt(it.end) : 'Ende'); if (it.loop) sub += ' 🔁'; if (it.speed && it.speed !== 1) sub += ' ' + it.speed + '×'; }
+      else { sub = new Date(it.at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }); if (it.pos > 10) sub += ' · weiter bei ' + fmt(it.pos); }
+      d.innerHTML = `<img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div><button class="x" title="Entfernen">✕</button>`;
+      d.querySelector('img').src = thumb(it.v);
+      d.querySelector('.t').textContent = it.title || it.v;
+      d.querySelector('.s').textContent = sub;
+      d.onclick = () => play(Object.assign({}, it), { fromHistory: kind === 'hist' });
+      d.querySelector('.x').onclick = ev => { ev.stopPropagation(); const l = store.get(kind, []); l.splice(i, 1); store.set(kind, l); render(); updateSaveBtn(); };
+      box.appendChild(d);
+    });
+  };
+  mk(store.get('saved', []), 'saved'); mk(store.get('hist', []), 'hist');
+}
+
+// ---------- Bedienung ----------
+$('form').onsubmit = e => { e.preventDefault(); const r = parseInput($('url').value); play(r); if (r) { $('url').value = ''; $('url').blur(); } };
+$('setStart').onclick = setStartNow; $('setEnd').onclick = setEndNow;
+$('loop').onclick = toggleLoop; $('playSec').onclick = playSection;
+$('clearSec').onclick = () => { S.start = S.end = null; S.loop = false; syncUi(); };
+const timeField = (id, prop) => $(id).addEventListener('change', () => {
+  const t = parseTime($(id).value);
+  if ($(id).value.trim() && t == null) { toast('Zeit nicht verstanden'); $(id).value = fmt(S[prop]); return; }
+  S[prop] = t; syncUi();
+});
+timeField('start', 'start'); timeField('end', 'end');
+['start', 'end'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { $(id).blur(); } }));
+SPEEDS.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = s; b.textContent = String(s).replace('.', ',') + '×'; b.onclick = () => setSpeed(s); $('speeds').appendChild(b); });
+$('save').onclick = toggleSave;
+$('copy').onclick = () => { navigator.clipboard.writeText(shareUrl()).then(() => toast('Link kopiert'), () => toast('Kopieren ging nicht')); };
+$('fs').onclick = toggleFs;
+$('openYt').onclick = () => { if (!S.v) return; const t = Math.floor(now() || S.start || 0); window.open(`https://www.youtube.com/watch?v=${S.v}${S.list ? '&list=' + S.list : ''}${t ? '&t=' + t + 's' : ''}`, '_blank'); };
+$('prev').onclick = () => ready && player.previousVideo(); $('next').onclick = () => ready && player.nextVideo();
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['pl', 'search', 'subs', 'saved', 'hist', 'help'].forEach(t => $('tab-' + t).style.display = t === b.dataset.tab ? '' : 'none');
+  store.set('tab', b.dataset.tab);
+  if (b.dataset.tab === 'subs') loadFeed();
+});
+
+document.addEventListener('paste', e => {
+  if (isField(e.target)) return;
+  const r = parseInput(e.clipboardData.getData('text')); if (r) { e.preventDefault(); play(r); } else toast('Kein YouTube-Link erkannt');
+});
+// Link per Drag & Drop
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const r = parseInput(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text')); play(r); });
+
+document.addEventListener('keydown', e => {
+  if (isField(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key, act = {
+    ' ': togglePlay, k: togglePlay,
+    ArrowLeft: () => seekBy(-5), ArrowRight: () => seekBy(5), j: () => seekBy(-10), l: () => seekBy(10),
+    ',': () => seekBy(-1), '.': () => seekBy(1),
+    '-': () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(S.speed) - 1)]),
+    '+': () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(S.speed) + 1)]),
+    s: setStartNow, e: setEndNow, a: playSection, r: toggleLoop, f: toggleFs,
+    m: () => { if (ready) player.isMuted() ? player.unMute() : player.mute(); },
+    n: () => ready && player.nextVideo(), p: () => ready && player.previousVideo(), z: () => sbUndo(), c: () => ccToggle()
+  }[k.length === 1 ? k.toLowerCase() : k];
+  if (act) { e.preventDefault(); act(); return; }
+  if (/^[0-9]$/.test(k) && ready) { e.preventDefault(); player.seekTo(player.getDuration() * (+k) / 10, true); }
+});
+
+// Lesezeichen-Knopf: schickt das YouTube-Video samt Stelle hierher
+$('bookmarklet').href = "javascript:(()=>{const v=document.querySelector('video');const t=v?Math.floor(v.currentTime):0;if(v)v.pause();location.href='" + location.origin + location.pathname + "?url='+encodeURIComponent(location.href)+'&t='+t})()";
+$('bookmarklet').onclick = e => { e.preventDefault(); toast('In die Lesezeichenleiste ziehen'); };
+
+// Sichern / Laden
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify({ saved: store.get('saved', []), hist: store.get('hist', []) }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'player-listen.json'; a.click();
+};
+$('import').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  try {
+    const d = JSON.parse(await $('importFile').files[0].text());
+    const merge = (k) => { const cur = store.get(k, []); const ids = new Set(cur.map(k === 'saved' ? key : x => x.v)); store.set(k, cur.concat((d[k] || []).filter(x => !ids.has(k === 'saved' ? key(x) : x.v)))); };
+    merge('saved'); merge('hist'); render(); toast('Listen geladen');
+  } catch { toast('Datei nicht lesbar'); }
+};
+
+// ---------- Start ----------
+render(); applySpeed();
+
+// ---------- Suche & Abos (über das Hilfsprogramm) ----------
+// Läuft die App vom Hilfsprogramm selbst (localhost:8777), sonst (z. B. GitHub Pages) beim Hilfsprogramm auf diesem Gerät nachfragen
+const API = (location.port === '8777' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? '' : 'http://localhost:8777';
+const OFF = 'Suche, Abos, Kanal, Playlists und Überraschung brauchen das Hilfsprogramm, und das läuft gerade nicht. '
+  + 'Windows: Doppelklick auf „Helfer starten.cmd“ (startet sonst automatisch). Chromebook: einmal das Linux-Terminal öffnen. '
+  + (API ? 'Fragt der Browser nach Zugriff auf Geräte im lokalen Netzwerk: „Zulassen“.' : '');
+async function api(path) {
+  let r;
+  try { r = await fetch(API + '/api/' + path, { cache: 'no-store' }); } catch { throw new Error(OFF); }
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw new Error(OFF);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Fehler');
+  return d;
+}
+function ago(iso) {
+  const d = (Date.now() - new Date(iso)) / 864e5;
+  if (d < 1) return 'vor ' + Math.max(1, Math.round(d * 24)) + ' Std.';
+  if (d < 30) { const n = Math.round(d); return 'vor ' + n + (n === 1 ? ' Tag' : ' Tagen'); }
+  return new Date(iso).toLocaleDateString('de-DE');
+}
+function showWarn(box, msg) { box.innerHTML = '<div class="warn"></div>'; box.firstChild.textContent = msg; }
+function videoList(box, arr, subFn) {
+  box.innerHTML = '';
+  if (!arr.length) { box.innerHTML = '<div class="none">Nichts gefunden.</div>'; return; }
+  arr.forEach(it => {
+    const d = document.createElement('div'); d.className = 'item'; d.style.gridTemplateColumns = '96px 1fr';
+    d.innerHTML = '<img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div>';
+    d.querySelector('img').src = thumb(it.v);
+    d.querySelector('.t').textContent = it.title;
+    d.querySelector('.s').textContent = subFn(it);
+    d.onclick = () => play({ v: it.v, title: it.title });
+    box.appendChild(d);
+  });
+}
+const fmtViews = n => n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio. Aufrufe' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd. Aufrufe' : n + ' Aufrufe';
+$('searchForm').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim(); if (!q) return;
+  if (/^https?:|youtu/.test(q)) { play(parseInput(q)); return; }
+  $('panelHead').style.display = 'none';
+  $('searchRes').innerHTML = '<div class="none">Sucht …</div>';
+  try {
+    const res = await api('search?q=' + encodeURIComponent(q));
+    videoList($('searchRes'), res, it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));
+  } catch (err) { showWarn($('searchRes'), err.message); }
+};
+const subs = () => store.get('subs', []);
+function renderSubs() {
+  const l = subs(); $('subCount').textContent = l.length; $('subList').innerHTML = '';
+  l.forEach(c => {
+    const b = document.createElement('span'); b.className = 'chip'; b.textContent = c.name;
+    const x = document.createElement('b'); x.textContent = '✕'; x.title = 'Abo entfernen';
+    x.onclick = () => { store.set('subs', subs().filter(s => s.id !== c.id)); renderSubs(); loadFeed(true); };
+    b.appendChild(x); $('subList').appendChild(b);
+  });
+  if (!l.length) $('subsBox').open = true;
+}
+async function addSub(text) {
+  if (!text) return;
+  try {
+    toast('Kanal wird gesucht …');
+    const c = await api('channel?url=' + encodeURIComponent(text));
+    if (subs().some(s => s.id === c.id)) { toast(c.name + ' ist schon drin'); return; }
+    store.set('subs', subs().concat(c).sort((a, b) => a.name.localeCompare(b.name, 'de')));
+    renderSubs(); loadFeed(true); toast(c.name + ' hinzugefügt');
+  } catch (err) { toast(err.message === OFF ? 'Hilfsprogramm läuft nicht' : 'Kanal nicht gefunden'); }
+}
+$('subForm').onsubmit = e => { e.preventDefault(); addSub($('subIn').value.trim()); $('subIn').value = ''; };
+$('subCur').onclick = () => S.v ? addSub(S.v) : toast('Erst ein Video abspielen');
+$('noShorts').checked = store.get('noShorts', true);
+$('noShorts').onchange = () => { store.set('noShorts', $('noShorts').checked); loadFeed(true); };
+let feedAt = 0;
+async function loadFeed(force) {
+  const l = subs();
+  if (!l.length) { $('feedRes').innerHTML = '<div class="none">Noch keine Kanäle. Oben einen Kanal-Link oder @Namen eintragen – oder beim laufenden Video „+ Kanal des laufenden Videos“.</div>'; return; }
+  if (!force && Date.now() - feedAt < 120000) return;
+  $('feedRes').innerHTML = '<div class="none">Lädt …</div>';
+  try {
+    let items = await api('feed?ids=' + l.map(c => c.id).join(','));
+    if ($('noShorts').checked) items = items.filter(i => !i.short);
+    feedAt = Date.now();
+    videoList($('feedRes'), items, it => it.channel + ' · ' + ago(it.date));
+  } catch (err) { showWarn($('feedRes'), err.message); }
+}
+
+// ---------- SponsorBlock: eingebaute Werbung & Co. überspringen ----------
+const SB_CATS = {
+  sponsor: 'Werbung', selfpromo: 'Eigenwerbung', interaction: '„Abonniert!“-Bitte', intro: 'Intro',
+  outro: 'Abspann', preview: 'Vorschau/Rückblick', filler: 'Abschweifung', music_offtopic: 'Musik ohne Inhalt'
+};
+const SB_DEFAULT = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro'];
+const sb = { on: store.get('sbOn', true), cats: store.get('sbCats', SB_DEFAULT), segs: [], forV: null, prevT: null, last: null, lastTo: 0, lastAt: 0, ignored: new Set() };
+async function sbLoad(v) {
+  sb.forV = v; sb.segs = []; sb.prevT = null; sb.last = null; sb.ignored = new Set(); sbRender();
+  try {
+    // Datenschutz: nur die ersten 4 Zeichen eines Fingerabdrucks der Video-ID werden geschickt
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const r = await fetch('https://sponsor.ajay.app/api/skipSegments/' + hash.slice(0, 4) + '?categories=' + encodeURIComponent(JSON.stringify(Object.keys(SB_CATS))) + '&actionTypes=' + encodeURIComponent('["skip"]'));
+    if (!r.ok || sb.forV !== v) { sbRender(); return; }
+    const hit = (await r.json()).find(x => x.videoID === v);
+    if (sb.forV !== v) return;
+    sb.segs = hit ? hit.segments.filter(s => s.actionType === 'skip').map(s => ({ cat: s.category, s: s.segment[0], e: s.segment[1] })).sort((a, b) => a.s - b.s) : [];
+  } catch { sb.segs = []; }
+  sbRender();
+}
+function sbRender() {
+  const box = $('sbSegs'); box.innerHTML = '';
+  if (!sb.forV) return;
+  if (!sb.segs.length) { box.innerHTML = '<span class="lbl" style="font-size:13px">Für dieses Video sind keine Stellen gemeldet.</span>'; return; }
+  sb.segs.forEach(g => {
+    const b = document.createElement('button'); b.type = 'button';
+    const active = sb.on && sb.cats.includes(g.cat);
+    b.textContent = (active ? '⏭ ' : '') + (SB_CATS[g.cat] || g.cat) + ' ' + fmt(Math.floor(g.s)) + '–' + fmt(Math.ceil(g.e));
+    b.title = active ? 'Wird übersprungen. Klick: hinspringen' : 'Wird nicht übersprungen. Klick: hinspringen';
+    if (!active) b.style.opacity = '.55';
+    b.onclick = () => { if (ready) { sb.prevT = g.s; player.seekTo(g.s, true); } };
+    box.appendChild(b);
+  });
+}
+function sbSettings() {
+  $('sbOn').classList.toggle('on', sb.on); $('sbOn').textContent = sb.on ? 'An' : 'Aus';
+  const c = $('sbCats'); c.innerHTML = '';
+  Object.entries(SB_CATS).forEach(([k, name]) => {
+    const l = document.createElement('label'); l.className = 'lbl'; l.style.cssText = 'font-size:13px;margin-right:10px;white-space:nowrap';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.checked = sb.cats.includes(k);
+    i.onchange = () => { sb.cats = i.checked ? sb.cats.concat(k) : sb.cats.filter(x => x !== k); store.set('sbCats', sb.cats); sbRender(); };
+    l.append(i, ' ' + name); c.appendChild(l);
+  });
+}
+$('sbOn').onclick = () => { sb.on = !sb.on; store.set('sbOn', sb.on); sbSettings(); sbRender(); toast(sb.on ? 'SponsorBlock an' : 'SponsorBlock aus'); };
+function sbUndo() {
+  if (sb.last == null || !ready) return;
+  const t = sb.last; sb.last = null;
+  // die übersprungenen Stellen dieses Sprungs bleiben jetzt drin
+  sb.segs.forEach(g => { if (g.s < sb.lastTo && g.e > t - 0.5) sb.ignored.add(g); });
+  sb.prevT = t; player.seekTo(t, true); toast('Zurück zu ' + fmt(Math.floor(t)));
+}
+setInterval(() => {
+  if (!ready || !player.getPlayerState) return;
+  if (S.v && sb.forV !== S.v) { sbLoad(S.v); return; }
+  if (player.getPlayerState() !== 1) { sb.prevT = null; return; }
+  const t = player.getCurrentTime(), prev = sb.prevT;
+  sb.prevT = t;
+  if (!sb.on || !sb.segs.length) return;
+  const secS = S.start ?? 0, secE = S.end ?? Infinity, hasSec = S.end != null;
+  for (const g of sb.segs) {
+    if (!sb.cats.includes(g.cat) || sb.ignored.has(g) || t < g.s || t >= g.e - 0.2) continue;
+    // nur beim Hineinlaufen überspringen – wer bewusst mitten hinein springt, bleibt dort
+    const entered = prev == null ? t - g.s < 1.5 : prev < g.s + 0.3 && t - prev < 2;
+    if (!entered) continue;
+    if (hasSec && g.e > secS && g.s < secE) continue; // eigener Abschnitt hat Vorrang
+    if (sb.last == null || Date.now() - sb.lastAt > 2000) sb.last = t; // Sprungkette: Z führt an den Anfang
+    sb.lastAt = Date.now(); sb.lastTo = g.e; sb.prevT = g.e; player.seekTo(g.e, true);
+    toast('Übersprungen: ' + (SB_CATS[g.cat] || g.cat) + ' (Z = zurück)');
+    break;
+  }
+}, 100);
+sbSettings();
+document.querySelector('#sbOn').parentElement.querySelector('details').addEventListener('toggle', e => { $('sbCats').style.display = e.target.open ? '' : 'none'; });
+
+// ---------- Einklappbare Kästen ----------
+document.querySelectorAll('.fold').forEach(box => {
+  const k = 'fold-' + box.dataset.fold;
+  if (store.get(k, false)) box.classList.add('closed');
+  box.querySelector('h3').addEventListener('click', e => {
+    if (e.target.closest('button,input,select,summary')) return;
+    box.classList.toggle('closed'); store.set(k, box.classList.contains('closed'));
+  });
+});
+function secHint() { $('secHint').textContent = (S.start != null || S.end != null) ? fmt(S.start || 0) + ' – ' + (S.end != null ? fmt(S.end) : 'Ende') + (S.loop ? ' 🔁' : '') : ''; }
+setInterval(secHint, 500);
+
+// ---------- Untertitel & Sprache ----------
+const CC_LANGS = { de: 'Deutsch', en: 'Englisch', fr: 'Französisch', es: 'Spanisch', it: 'Italienisch', pt: 'Portugiesisch', nl: 'Niederländisch', pl: 'Polnisch', tr: 'Türkisch', ru: 'Russisch', uk: 'Ukrainisch', ja: 'Japanisch', zh: 'Chinesisch', ar: 'Arabisch' };
+const ccName = c => CC_LANGS[(c || '').split('-')[0]] || c;
+const cc = { pref: store.get('ccPref', { auto: false, lang: 'de', size: 0 }), cur: 'off', info: null, forV: null, applied: false };
+const ccSave = () => store.set('ccPref', cc.pref);
+
+// Was kann das Video? Liste der Wahlmöglichkeiten
+function ccOptions() {
+  const i = cc.info || { subs: [], autoOrig: null };
+  const o = [];
+  i.subs.forEach(t => o.push({ id: 'm:' + t.code, label: ccName(t.code) === t.code ? t.name : ccName(t.code), lang: t.code.split('-')[0], track: { languageCode: t.code } }));
+  if (i.autoOrig) o.push({ id: 'a:' + i.autoOrig, label: ccName(i.autoOrig) + ' (automatisch)', lang: i.autoOrig.split('-')[0], track: { languageCode: i.autoOrig, kind: 'asr' } });
+  return o;
+}
+function ccSource() {
+  const o = ccOptions();
+  return o.find(x => x.id.startsWith('m:') && x.lang === (cc.info && cc.info.autoOrig || 'en').split('-')[0]) || o.find(x => x.id.startsWith('m:en')) || o.find(x => x.id.startsWith('a:')) || o[0];
+}
+function ccBest(lang) {
+  const o = ccOptions();
+  const direct = o.find(x => x.id.startsWith('m:') && x.lang === lang) || o.find(x => x.id.startsWith('a:') && x.lang === lang);
+  if (direct) return direct;
+  const src = ccSource();
+  return src ? { id: 't:' + lang, label: ccName(lang) + ' (übersetzt)', lang, track: Object.assign({}, src.track, { translationLanguage: { languageCode: lang, languageName: ccName(lang) } }) } : null;
+}
+function ccApply(opt, remember = true) {
+  if (!ready) return;
+  if (!opt) { player.unloadModule('captions'); cc.cur = 'off'; ccRender(); return; }
+  player.loadModule('captions');
+  setTimeout(() => {
+    player.setOption('captions', 'track', opt.track);
+    player.setOption('captions', 'fontSize', cc.pref.size);
+  }, 300);
+  cc.cur = opt.id;
+  if (remember) { cc.pref.lang = opt.lang; ccSave(); }
+  ccRender();
+}
+function ccToggle() {
+  if (cc.cur !== 'off') { ccApply(null); toast('Untertitel aus'); return; }
+  const b = ccBest(cc.pref.lang);
+  if (!b) { toast('Dieses Video hat keine Untertitel'); return; }
+  ccApply(b, false); toast('Untertitel: ' + b.label);
+}
+function ccBtn(label, on, fn, title) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title;
+  b.classList.toggle('on', on); b.onclick = fn; return b;
+}
+function ccRender() {
+  const box = $('ccLangs'); box.innerHTML = '';
+  const o = ccOptions();
+  box.appendChild(ccBtn('Aus', cc.cur === 'off', () => ccApply(null)));
+  if (!cc.info) { box.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: cc.forV ? 'Sprachen werden geladen …' : '' })); }
+  else if (!o.length) { box.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: 'Keine Untertitel vorhanden' })); }
+  else {
+    // Schnellknöpfe: deine Sprache, Originalsprache, Englisch
+    const quick = [];
+    const mine = ccBest(cc.pref.lang); if (mine) quick.push(mine);
+    const de = ccBest('de'); if (de && !quick.some(q => q.id === de.id)) quick.push(de);
+    const auto = o.find(x => x.id.startsWith('a:')); if (auto && !quick.some(q => q.id === auto.id)) quick.push(auto);
+    const en = o.find(x => x.id.startsWith('m:') && x.lang === 'en'); if (en && !quick.some(q => q.id === en.id)) quick.push(en);
+    quick.slice(0, 4).forEach(q => box.appendChild(ccBtn(q.label, cc.cur === q.id, () => ccApply(q))));
+  }
+  // Auswahlliste: alle Spuren + Übersetzungen
+  const sel = $('ccMore'); sel.innerHTML = '';
+  sel.appendChild(new Option('Weitere Sprachen …', ''));
+  if (o.length) {
+    const g1 = document.createElement('optgroup'); g1.label = 'Vorhanden';
+    o.forEach(x => g1.appendChild(new Option(x.label, x.id))); sel.appendChild(g1);
+    const g2 = document.createElement('optgroup'); g2.label = 'Automatisch übersetzt nach';
+    Object.keys(CC_LANGS).forEach(c => g2.appendChild(new Option(CC_LANGS[c], 't:' + c))); sel.appendChild(g2);
+  }
+  sel.disabled = !o.length;
+  // Größe
+  const sz = $('ccSize'); sz.innerHTML = '';
+  [['A−', -1], ['A', 0], ['A+', 1], ['A++', 2]].forEach(([l, v]) => sz.appendChild(ccBtn(l, cc.pref.size === v, () => {
+    cc.pref.size = v; ccSave(); if (ready && cc.cur !== 'off') player.setOption('captions', 'fontSize', v); ccRender();
+  }, 'Schriftgröße der Untertitel')));
+  $('ccAuto').checked = cc.pref.auto;
+  // Tonspuren (nur Anzeige – umschalten kann nur YouTube selbst)
+  const au = $('ccAudio'); au.innerHTML = '';
+  if (cc.info && cc.info.audio && cc.info.audio.length) {
+    au.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '🔊 Tonspuren: ' + cc.info.audio.map(a => a.name + (a.original ? ' (Original)' : '')).join(', ') + ' – umschalten im Video über ⚙ → Audiotrack' }));
+  }
+  const cur = o.find(x => x.id === cc.cur);
+  $('ccHint').textContent = cc.cur === 'off' ? 'aus' : cur ? cur.label : cc.cur.startsWith('t:') ? ccName(cc.cur.slice(2)) + ' (übersetzt)' : '';
+}
+$('ccMore').onchange = () => {
+  const id = $('ccMore').value; if (!id) return;
+  const opt = id.startsWith('t:') ? ccBest(id.slice(2)) : ccOptions().find(x => x.id === id);
+  if (id.startsWith('t:') && opt && !opt.id.startsWith('t:')) { /* Sprache gibt's direkt */ }
+  ccApply(opt); $('ccMore').value = '';
+};
+$('ccAuto').onchange = () => { cc.pref.auto = $('ccAuto').checked; ccSave(); if (cc.pref.auto && cc.cur === 'off') { const b = ccBest(cc.pref.lang); if (b) ccApply(b, false); } };
+async function ccLoad(v) {
+  cc.forV = v; cc.info = null; cc.applied = false; ccRender();
+  try { const i = await api('info?v=' + v); if (cc.forV === v) cc.info = i; }
+  catch {
+    // ohne Hilfsprogramm: Liste vom Player selbst (unvollständiger)
+    try {
+      player.loadModule('captions'); await new Promise(r => setTimeout(r, 1500));
+      const tl = player.getOption('captions', 'tracklist') || [];
+      if (cc.forV === v) cc.info = { subs: tl.filter(t => t.kind !== 'asr').map(t => ({ code: t.languageCode, name: t.displayName })), autoOrig: (tl.find(t => t.kind === 'asr') || {}).languageCode || null, audio: [] };
+    } catch {}
+  }
+  ccRender();
+}
+setInterval(() => {
+  if (!ready || !S.v) return;
+  if (cc.forV !== S.v) { ccLoad(S.v); return; }
+  if (!cc.applied && cc.info && player.getPlayerState() === 1) {
+    cc.applied = true;
+    if (cc.pref.auto) { const b = ccBest(cc.pref.lang); ccApply(b, false); }
+    else ccApply(null);
+  }
+}, 300);
+ccRender();
+
+// ---------- Kanal & Playlists des laufenden Videos ----------
+function showPanel(title, extra) {
+  document.querySelector('.tabs button[data-tab="search"]').click();
+  const h = $('panelHead'); h.innerHTML = ''; h.style.display = '';
+  const t = document.createElement('span'); t.textContent = title; h.appendChild(t);
+  if (extra) h.appendChild(extra);
+}
+async function curChannel() {
+  if (cc.info && cc.info.forV === S.v && cc.info.channelId) return { id: cc.info.channelId, name: cc.info.channel };
+  if (cc.info && cc.forV === S.v && cc.info.channelId) return { id: cc.info.channelId, name: cc.info.channel };
+  return api('channel?url=' + S.v);
+}
+$('chanBtn').onclick = async () => {
+  if (!S.v) { toast('Erst ein Video abspielen'); return; }
+  showPanel('👤 Kanal wird geladen …');
+  $('searchRes').innerHTML = '<div class="none">Lädt …</div>';
+  try {
+    const ch = await curChannel();
+    const d = await api('chanvideos?id=' + ch.id);
+    const isSub = subs().some(x => x.id === d.id);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = isSub ? '✓ Abo' : '+ Abo';
+    b.title = isSub ? 'Schon in deinen Abos' : 'Kanal zu deinen Abos hinzufügen';
+    b.onclick = () => { if (!subs().some(x => x.id === d.id)) { store.set('subs', subs().concat({ id: d.id, name: d.name }).sort((a, c) => a.name.localeCompare(c.name, 'de'))); renderSubs(); feedAt = 0; toast(d.name + ' hinzugefügt'); b.textContent = '✓ Abo'; } };
+    showPanel('👤 ' + d.name, b);
+    videoList($('searchRes'), d.videos, it => [it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));
+  } catch (err) { showPanel('👤 Kanal'); showWarn($('searchRes'), err.message); }
+};
+$('plBtn').onclick = async () => {
+  if (!S.v) { toast('Erst ein Video abspielen'); return; }
+  const v = S.v;
+  showPanel('📃 Playlists mit diesem Video');
+  $('searchRes').innerHTML = '<div class="none">Durchsucht die Playlists des Kanals … (beim ersten Mal bis zu 20 Sekunden)</div>';
+  try {
+    const ch = await curChannel();
+    const d = await api('inplaylists?v=' + v + '&ch=' + ch.id);
+    const box = $('searchRes'); box.innerHTML = '';
+    if (S.list) {
+      const cur = document.createElement('div'); cur.className = 'none'; cur.textContent = 'Du spielst gerade eine Playlist ab (⏮ ⏭ unter dem Video).'; box.appendChild(cur);
+    }
+    if (!d.found.length) {
+      const n = document.createElement('div'); n.className = 'none';
+      n.textContent = 'In keiner der ' + d.checked + ' Playlists von „' + ch.name + '“ enthalten. (Playlists anderer Leute lassen sich nicht ermitteln – das gibt YouTube nicht heraus.)';
+      box.appendChild(n); return;
+    }
+    d.found.forEach(pl => {
+      const it = document.createElement('div'); it.className = 'item'; it.style.gridTemplateColumns = '96px 1fr';
+      it.innerHTML = '<img loading="lazy" alt=""><div><div class="t"></div><div class="s"></div></div>';
+      it.querySelector('img').src = thumb(v);
+      it.querySelector('.t').textContent = pl.title;
+      it.querySelector('.s').textContent = 'Video ' + (pl.index + 1) + ' von ' + pl.count + ' · Klick: Playlist ab hier';
+      it.onclick = () => play({ v, list: pl.id, index: pl.index, _at: S.v === v ? Math.floor(now() || 0) : 0 });
+      box.appendChild(it);
+    });
+    const n = document.createElement('div'); n.className = 'none'; n.textContent = d.found.length + ' von ' + d.checked + ' Playlists des Kanals. Playlists anderer Leute gibt YouTube nicht heraus.'; box.appendChild(n);
+  } catch (err) { showWarn($('searchRes'), err.message); }
+};
+
+// ---------- Vor/Zurück zwischen Videos (wie im Browser) ----------
+const nav = { stack: store.get('nav', { st: [], i: -1 }).st, i: store.get('nav', { st: [], i: -1 }).i, jumping: null };
+const navSave = () => store.set('nav', { st: nav.stack, i: nav.i });
+function navCur() { return nav.stack[nav.i]; }
+function navSnapshot() {
+  const c = navCur(); if (!c || c.v !== S.v || !ready || !player.getCurrentTime) return;
+  c.pos = Math.floor(player.getCurrentTime()); c.start = S.start; c.end = S.end; c.loop = S.loop;
+  c.list = S.list; c.index = S.list && player.getPlaylistIndex ? player.getPlaylistIndex() : undefined; c.title = S.title || c.title;
+}
+function navSeen(v) {
+  if (nav.jumping === v) { nav.jumping = null; navUi(); return; }
+  nav.jumping = null;
+  const c = navCur();
+  if (c && c.v === v) { navUi(); return; }
+  nav.stack = nav.stack.slice(0, nav.i + 1);
+  nav.stack.push({ v, title: S.title, list: S.list, index: S.list && player.getPlaylistIndex ? player.getPlaylistIndex() : undefined, pos: 0 });
+  if (nav.stack.length > 100) nav.stack.shift();
+  nav.i = nav.stack.length - 1; navSave(); navUi();
+}
+function navGo(dir) {
+  const t = nav.stack[nav.i + dir]; if (!t) return;
+  navSnapshot();
+  nav.i += dir; nav.jumping = t.v; navSave();
+  play({ v: t.v, list: t.list || undefined, index: t.index, title: t.title, start: t.start, end: t.end, loop: t.loop, _at: t.pos > 3 ? t.pos : (t.start || 0) });
+  navUi();
+}
+function navUi() {
+  const b = nav.stack[nav.i - 1], f = nav.stack[nav.i + 1];
+  $('navBack').disabled = !b; $('navFwd').disabled = !f;
+  $('navBack').title = b ? 'Zurück zu: ' + (b.title || b.v) + ' (Alt+←)' : 'Voriges Video (Alt+←)';
+  $('navFwd').title = f ? 'Vor zu: ' + (f.title || f.v) + ' (Alt+→)' : 'Nächstes Video (Alt+→)';
+}
+$('navBack').onclick = () => navGo(-1);
+$('navFwd').onclick = () => navGo(1);
+document.addEventListener('keydown', e => {
+  if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); navGo(e.key === 'ArrowLeft' ? -1 : 1); }
+});
+// Maus-Seitentasten (Zurück/Vor)
+document.addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); navGo(e.button === 3 ? -1 : 1); } });
+setInterval(navSnapshot, 3000);
+navUi();
+
+// ---------- Überraschung: Ähnliches von anderen Kanälen ----------
+const sur = { forV: null, items: [] };
+function surShow(shuffle) {
+  const seen = new Set(store.get('hist', []).map(h => h.v));
+  let list = sur.items.slice();
+  if (shuffle) {
+    // gut Passendes bleibt vorn, aber jedes Mal in anderer Reihenfolge
+    const w = it => (it.score || 0) + Math.random() * 6;
+    list.sort((a, b) => w(b) - w(a));
+  }
+  list.sort((a, b) => seen.has(a.v) - seen.has(b.v)); // Ungesehenes zuerst
+  videoList($('searchRes'), list.slice(0, 30), it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views), seen.has(it.v) ? '✓ gesehen' : ''].filter(Boolean).join(' · '));
+}
+$('surBtn').onclick = async () => {
+  if (!S.v) { toast('Erst ein Video abspielen'); return; }
+  const v = S.v;
+  const mix = document.createElement('button'); mix.type = 'button'; mix.textContent = '🎲 neu mischen'; mix.onclick = () => surShow(true);
+  showPanel('🎁 Überraschung', mix);
+  if (sur.forV === v && sur.items.length) { surShow(true); return; }
+  $('searchRes').innerHTML = '<div class="none">Sucht ähnliche Videos anderer Kanäle … (einige Sekunden)</div>';
+  try {
+    const d = await api('similar?v=' + v);
+    if (S.v !== v && sur.forV) return;
+    sur.forV = v; sur.items = d.items;
+    showPanel('🎁 Ähnlich, aber nicht von ' + (d.channel || 'diesem Kanal'), mix);
+    if (!d.items.length) { $('searchRes').innerHTML = '<div class="none">Nichts Passendes gefunden.</div>'; return; }
+    surShow(true);
+  } catch (err) { showWarn($('searchRes'), err.message); }
+};
+renderSubs();
+{ const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
+
+const first = parseInput(location.href);
+if (first) play(first);
+if ('launchQueue' in window) launchQueue.setConsumer(p => { if (p.targetURL) { const r = parseInput(p.targetURL); if (r) play(r); } });
+if ('serviceWorker' in navigator) {
+  const hadCtl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Neue Version angekommen: einmal neu laden, damit sie sofort sichtbar ist
+  navigator.serviceWorker.addEventListener('controllerchange', () => { const last = +sessionStorage.getItem('upd') || 0; if (hadCtl && Date.now() - last > 10000) { sessionStorage.setItem('upd', Date.now()); location.reload(); } });
+}
+</script>
+</body>
+</html>

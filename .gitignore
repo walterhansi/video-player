@@ -1,0 +1,4 @@
+.letztes-update
+__pycache__/
+*.pyc
+.claude/
