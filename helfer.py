@@ -1,4 +1,4 @@
-"""Hilfsprogramm fuer den Video-Player.
+"""Hilfsprogramm fuer den Video-Player (aktualisiert sich selbst von GitHub).
 
 Liefert die App-Dateien aus (http://localhost:8777) und beantwortet:
   /api/search?q=...        YouTube-Suche
