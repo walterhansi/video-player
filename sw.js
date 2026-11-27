@@ -1,5 +1,5 @@
 // Hält die App-Dateien im Speicher: Start ist sofort da, auch wenn der kleine Server aus ist.
-const CACHE = 'player-v26';
+const CACHE = 'player-v27';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   // Die App-Beschreibung (manifest) immer frisch holen – nur offline aus dem Speicher
   if (url.pathname.endsWith('/manifest.json')) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { caches.open(CACHE).then(c => c.put('manifest.json', res.clone())); return res; }).catch(() => caches.match('manifest.json')));
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('manifest.json', copy)); return res; }).catch(() => caches.match('manifest.json')));
     return;
   }
   const key = req.mode === 'navigate' ? 'index.html' : req;
