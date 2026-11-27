@@ -33,7 +33,10 @@ input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
 #stage:fullscreen{border-radius:0;aspect-ratio:auto}
 #player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
-.title{margin:10px 2px 4px;font-weight:600;min-height:1.4em}
+.title{margin:10px 2px 2px;font-weight:600;min-height:1.4em}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px;min-height:1.6em}
+.meta button{background:none;border:1px solid transparent;color:#7fb6ff;padding:2px 6px;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.meta button:hover{border-color:var(--line);background:var(--panel)}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
 .box h3{margin:0 0 6px;font-size:13px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
@@ -91,6 +94,7 @@ a{color:#7fb6ff}
     <div>
       <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
+      <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
 
       <div class="box fold" data-fold="sec">
         <h3>Abschnitt <span class="hint" id="secHint"></span></h3>
@@ -330,6 +334,7 @@ function onState(e) {
       if (d.video_id !== S.v) { S.v = d.video_id; }
       S.title = d.title || S.title; $('title').textContent = S.title;
       addHistory(); navSeen(d.video_id);
+      S.author = d.author || ''; metaUi();
     }
     applySpeed();
     syncUrl(); plUi();
@@ -389,6 +394,7 @@ const plc = { id: null, data: null, loading: false };
 async function plShow() {
   const tab = $('plTab');
   if (!S.list) {
+    metaUi();
     tab.style.display = 'none'; plc.id = null;
     if (tab.classList.contains('on')) document.querySelector('.tabs button[data-tab="saved"]').click();
     return;
@@ -414,6 +420,7 @@ function plRender() {
   const d = plc.data, idx = ready && player.getPlaylistIndex ? player.getPlaylistIndex() : -1;
   const curV = S.v;
   $('plHead').innerHTML = '';
+  metaUi();
   const t = document.createElement('span'); t.textContent = '📃 ' + (d.title || 'Playlist') + (d.channel ? ' · ' + d.channel : ''); t.title = t.textContent;
   const n = document.createElement('span'); n.className = 'lbl'; n.style.cssText = 'flex:none;white-space:nowrap;font-weight:400';
   n.textContent = (idx >= 0 ? (idx + 1) + ' / ' : '') + d.items.length;
@@ -1002,6 +1009,21 @@ $('surBtn').onclick = async () => {
     surShow(true);
   } catch (err) { showWarn($('searchRes'), err.message); }
 };
+
+// ---------- Kanal & Playlist unter dem Titel ----------
+function metaUi() {
+  const ch = $('metaChan'), pl = $('metaPl');
+  const name = S.author || (cc.info && cc.forV === S.v && cc.info.channel) || '';
+  ch.style.display = S.v && name ? '' : 'none'; ch.textContent = '👤 ' + name;
+  const plTitle = S.list ? (plc.id === S.list && plc.data ? plc.data.title || 'Playlist' : 'Playlist') : '';
+  pl.style.display = plTitle ? '' : 'none';
+  if (plTitle) {
+    const idx = ready && player.getPlaylistIndex ? player.getPlaylistIndex() : -1, n = plc.data ? plc.data.items.length : 0;
+    pl.textContent = '📃 ' + plTitle + (idx >= 0 && n ? '  (' + (idx + 1) + '/' + n + ')' : '');
+  }
+}
+$('metaChan').onclick = () => $('chanBtn').click();
+$('metaPl').onclick = () => { const b = $('plTab'); if (b.style.display !== 'none') b.click(); };
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
 

@@ -72,6 +72,9 @@ Kasten **Untertitel & Sprache** unter dem Abschnitt (wie der Abschnitt per Klick
 
 ## Kanal und Playlists des laufenden Videos
 
+Unter dem Videotitel stehen **👤 Kanal** und – wenn eine Playlist läuft – **📃 Playlist-Name (Position)**. Klick auf den Kanal zeigt
+dessen Videos, Klick auf die Playlist öffnet ihren Inhalt im Tab *Playlist*.
+
 - **👤 Kanal**: zeigt die neuesten 60 Videos des Kanals im Tab *Suche*, mit Knopf **+ Abo**.
 - **📃 Playlists**: durchsucht die Playlists des Kanals nach dem laufenden Video (beim ersten Mal bis ca. 20 s, danach gemerkt). Klick auf eine Playlist spielt sie ab dieser Stelle weiter.
   Playlists anderer Leute lassen sich nicht ermitteln – das gibt YouTube nicht heraus.
