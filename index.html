@@ -54,7 +54,7 @@ input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
 .fold.closed>h3{margin:0}
 .fold.closed>.fold-body{display:none}
 .fold h3 .hint{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim);margin-left:auto}
-#ccLangs button.on,#ccSize button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#ccAudio button.on,#ccLangs button.on,#ccSize button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 #lenFilter{gap:4px;font-size:13px}#lenFilter button{padding:3px 9px;font-size:13px}
 .panel-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-weight:600}
 .panel-head span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -125,7 +125,8 @@ a{color:#7fb6ff}
             <span class="sep"></span>
             <label class="lbl" style="font-size:13px" title="Bei jedem Video automatisch deine Sprache einschalten (übersetzt, wenn nötig)"><input type="checkbox" id="ccAuto"> immer einschalten</label>
           </div>
-          <div class="row" id="ccAudio" style="font-size:13px"></div>
+          <div class="row" id="ccAudio"></div>
+          <audio id="dub" preload="auto" style="display:none"></audio>
         </div>
       </div>
 
@@ -546,7 +547,7 @@ document.addEventListener('keydown', e => {
     '-': () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(S.speed) - 1)]),
     '+': () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(S.speed) + 1)]),
     s: setStartNow, e: setEndNow, a: playSection, r: toggleLoop, f: toggleFs,
-    m: () => { if (ready) player.isMuted() ? player.unMute() : player.mute(); },
+    m: () => { if (dub.lang) { $('dub').muted = !$('dub').muted; toast($('dub').muted ? 'Ton aus' : 'Ton an'); } else if (ready) player.isMuted() ? player.unMute() : player.mute(); },
     n: () => ready && player.nextVideo(), p: () => ready && player.previousVideo(), z: () => sbUndo(), c: () => ccToggle()
   }[k.length === 1 ? k.toLowerCase() : k];
   if (act) { e.preventDefault(); act(); return; }
@@ -843,10 +844,7 @@ function ccRender() {
   }, 'Schriftgröße der Untertitel')));
   $('ccAuto').checked = cc.pref.auto;
   // Tonspuren (nur Anzeige – umschalten kann nur YouTube selbst)
-  const au = $('ccAudio'); au.innerHTML = '';
-  if (cc.info && cc.info.audio && cc.info.audio.length) {
-    au.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '🔊 Tonspuren: ' + cc.info.audio.map(a => a.name + (a.original ? ' (Original)' : '')).join(', ') + ' – umschalten im Video über ⚙ → Audiotrack' }));
-  }
+  try { dubRender(); } catch {} // beim ersten Aufbau noch nicht bereit
   const cur = o.find(x => x.id === cc.cur);
   $('ccHint').textContent = cc.cur === 'off' ? 'aus' : cur ? cur.label : cc.cur.startsWith('t:') ? ccName(cc.cur.slice(2)) + ' (übersetzt)' : '';
 }
@@ -1024,6 +1022,71 @@ function metaUi() {
 }
 $('metaChan').onclick = () => $('chanBtn').click();
 $('metaPl').onclick = () => { const b = $('plTab'); if (b.style.display !== 'none') b.click(); };
+
+// ---------- Tonspur wählen (z. B. deutsche Synchronfassung) ----------
+// Der YouTube-Player lässt die Tonspur nicht von außen umschalten. Darum: Video stumm, gewählte Tonspur läuft synchron mit.
+const dub = { lang: null, forV: null, loading: false, pref: store.get('audioPref', null) };
+const dubEl = $('dub');
+function dubOff(keepPref) {
+  dub.lang = null; dubEl.pause(); dubEl.removeAttribute('src'); dubEl.load();
+  if (ready && player.unMute) player.unMute();
+  if (!keepPref) { dub.pref = null; store.set('audioPref', null); }
+  dubRender();
+}
+async function dubSet(code, remember = true) {
+  if (!S.v || dub.loading) return;
+  const v = S.v; dub.loading = true; dubRender(code);
+  try {
+    const d = await api('audio?v=' + v + '&lang=' + encodeURIComponent(code));
+    if (S.v !== v) return;
+    dub.lang = code; dub.forV = v; dubEl.src = d.url; dubEl.muted = false;
+    dubEl.playbackRate = S.speed; dubEl.volume = ready ? player.getVolume() / 100 : 1;
+    try { dubEl.currentTime = ready ? player.getCurrentTime() : 0; } catch {}
+    if (ready) player.mute();
+    if (remember) { dub.pref = code.split('-')[0]; store.set('audioPref', dub.pref); }
+    toast('Tonspur: ' + dubName(code));
+  } catch (err) { toast(err.message === OFF ? 'Tonspuren brauchen das Hilfsprogramm' : 'Tonspur ließ sich nicht laden'); dub.lang = null; if (ready) player.unMute(); }
+  finally { dub.loading = false; dubRender(); }
+}
+function dubName(code) { const a = (cc.info && cc.info.audio || []).find(x => x.code === code); return a ? a.name + (a.original ? ' (Original)' : '') : ccName(code); }
+function dubRender(loadingCode) {
+  const au = $('ccAudio'); au.innerHTML = '';
+  const list = cc.info && cc.info.audio || [];
+  if (!list.length) return;
+  au.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '🔊 Ton' }));
+  au.appendChild(ccBtn('YouTube', !dub.lang && !loadingCode, () => dubOff(), 'Ton des YouTube-Players (oft schon passend zur Browsersprache)'));
+  const quick = [], de = list.find(a => a.code.startsWith('de')), orig = list.find(a => a.original);
+  if (de) quick.push(de); if (orig && orig !== de) quick.push(orig);
+  quick.forEach(a => au.appendChild(ccBtn((loadingCode === a.code ? '⏳ ' : '') + a.name + (a.original ? ' (Original)' : ''), dub.lang === a.code, () => dubSet(a.code))));
+  const rest = list.filter(a => !quick.includes(a));
+  if (rest.length) {
+    const sel = document.createElement('select'); sel.style.cssText = 'background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--text)';
+    sel.appendChild(new Option('Weitere Tonspuren …', ''));
+    rest.forEach(a => { const o = new Option(a.name, a.code); if (dub.lang === a.code) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => sel.value && dubSet(sel.value);
+    au.appendChild(sel);
+  }
+}
+// Gleichlauf: Stelle, Tempo, Pause, Lautstärke; Werbung (andere Länge) abwarten
+setInterval(() => {
+  if (!dub.lang || !ready || !player.getPlayerState) return;
+  if (S.v !== dub.forV) { const p = dub.pref; dubOff(true); dub.pref = p; return; }
+  const st = player.getPlayerState(), t = player.getCurrentTime(), d = player.getDuration();
+  const isAd = dubEl.duration && d && Math.abs(d - dubEl.duration) > 5;
+  if (!player.isMuted()) player.mute();
+  if (st !== 1 || isAd) { if (!dubEl.paused) dubEl.pause(); return; }
+  if (dubEl.playbackRate !== S.speed) dubEl.playbackRate = S.speed;
+  dubEl.volume = Math.min(1, player.getVolume() / 100);
+  if (Math.abs(dubEl.currentTime - t) > 0.35) { try { dubEl.currentTime = t; } catch {} }
+  if (dubEl.paused) dubEl.play().catch(() => {});
+}, 250);
+// Neues Video: gemerkte Wunsch-Tonspur automatisch wählen, falls vorhanden
+setInterval(() => {
+  if (!dub.pref || dub.lang || dub.loading || !S.v || !cc.info || cc.forV !== S.v || dub.triedFor === S.v) return;
+  dub.triedFor = S.v;
+  const a = (cc.info.audio || []).find(x => x.code.split('-')[0] === dub.pref && !x.original);
+  if (a) dubSet(a.code, false);
+}, 700);
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
 

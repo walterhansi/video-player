@@ -68,7 +68,10 @@ Kasten **Untertitel & Sprache** unter dem Abschnitt (wie der Abschnitt per Klick
 - **Größe** A− / A / A+ / A++.
 - **immer einschalten**: bei jedem Video automatisch deine zuletzt gewählte Sprache – übersetzt, wenn es sie nicht gibt.
 - Taste **C**: Untertitel an/aus.
-- **Tonspuren** (synchronisierte Fassungen) werden angezeigt. Umschalten kann nur YouTube selbst: im Video ⚙ → *Audiotrack*.
+- **🔊 Ton**: Hat ein Video synchronisierte Tonspuren, gibt es Knöpfe **YouTube** (Ton des Players), **Deutsch**, **Original** und
+  „Weitere Tonspuren …“. Der YouTube-Player lässt die Tonspur nicht von außen umschalten – darum wird er stumm geschaltet und die
+  gewählte Tonspur läuft synchron mit (Stelle, Tempo, Pause, Lautstärke). Die Wahl wird gemerkt: Wählst du Deutsch, kommt bei jedem
+  Video mit deutscher Tonspur automatisch Deutsch. **YouTube** schaltet zurück. Braucht das Hilfsprogramm.
 
 ## Kanal und Playlists des laufenden Videos
 

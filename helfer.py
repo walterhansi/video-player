@@ -145,6 +145,22 @@ def video_info(v):
     return cached("info:" + v, 6 * 3600, load)
 
 
+def audio_url(v, lang):
+    """Direkte Adresse einer Tonspur (z. B. deutsche Synchronfassung). Gilt einige Stunden."""
+    def load():
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True}) as ydl:
+            i = ydl.extract_info("https://www.youtube.com/watch?v=" + v, download=False)
+        cands = [f for f in i.get("formats") or []
+                 if f.get("acodec") not in (None, "none") and f.get("vcodec") in (None, "none")
+                 and f.get("language") == lang and f.get("protocol") == "https" and f.get("url")]
+        if not cands:
+            raise ValueError("Tonspur nicht gefunden")
+        # m4a bevorzugen (spielt in jedem Browser), dann beste Qualitaet
+        f = sorted(cands, key=lambda a: (a.get("ext") == "m4a", a.get("abr") or 0))[-1]
+        return {"url": f["url"], "lang": lang, "dur": i.get("duration")}
+    return cached("au:%s:%s" % (v, lang), 3 * 3600, load)
+
+
 def channel_videos(cid):
     def load():
         with yt_dlp.YoutubeDL(dict(YDL_OPTS, playlistend=60)) as ydl:
@@ -358,6 +374,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(video_info((q.get("v") or [""])[0][:11]))
             elif u.path == "/api/chanvideos":
                 self.send_json(channel_videos((q.get("id") or [""])[0][:24]))
+            elif u.path == "/api/audio":
+                self.send_json(audio_url((q.get("v") or [""])[0][:11], (q.get("lang") or [""])[0][:12]))
             elif u.path == "/api/similar":
                 self.send_json(similar((q.get("v") or [""])[0][:11]))
             elif u.path == "/api/playlist":
