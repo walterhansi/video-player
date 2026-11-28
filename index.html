@@ -36,10 +36,10 @@ body.theater .main>div:last-child{max-width:900px}
 #player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
 .title{margin:10px 2px 2px;font-weight:600;min-height:1.4em}
-.ctl{display:none;gap:8px;margin:6px 0}
-.ctl button{flex:1;font-size:18px;padding:10px}
+.ctl{display:flex;gap:6px;margin:8px 0 4px}
+.ctl button{font-size:15px;padding:6px 14px}
 @media (pointer:coarse){
-  .ctl{display:flex}
+  .ctl button{flex:1;font-size:18px;padding:10px}
   button{padding:9px 13px;font-size:15px}
   input[type=text],select{font-size:16px;padding:9px 10px}
   .tabs{overflow-x:auto;scrollbar-width:none}
@@ -117,7 +117,7 @@ a{color:#7fb6ff}
     <div>
       <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
-      <div class="ctl" id="ctl"><button type="button" id="ctlBack">⏪ 10 s</button><button type="button" id="ctlPlay">⏯</button><button type="button" id="ctlFwd">10 s ⏩</button></div>
+      <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
 
       <div class="box fold" data-fold="sec">
