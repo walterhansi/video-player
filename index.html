@@ -648,7 +648,7 @@ render(); applySpeed();
 // Läuft die App vom Hilfsprogramm selbst (localhost:8777), sonst (z. B. GitHub Pages) beim Hilfsprogramm auf diesem Gerät nachfragen
 // Wer beantwortet Suche & Co.?  1) das Hilfsprogramm auf diesem Gerät (localhost:8777)  2) sonst der Cloud-Helfer
 const LOCAL = 'http://localhost:8777';
-const CLOUD = 'https://video-player-helfer.walterhansi.workers.dev'; // Cloudflare Worker (cloud/worker.js)
+const CLOUD = 'https://video-player-helfer.alfred-oder.workers.dev'; // Cloudflare Worker (cloud/worker.js)
 const ON_HELPER = location.port === '8777' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const IS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !/CrOS/.test(navigator.userAgent);
 const HAS_CLOUD = /^https:/.test(CLOUD);

@@ -16,7 +16,7 @@ Kanal- und Playlist-Ansicht und „Überraschung“ (Ähnliches von anderen Kan�
 
 **Eine Adresse für alle Geräte:** https://walterhansi.github.io/video-player/ – auf PC, Handy und Chromebook dieselbe App.
 Die App fragt zuerst beim Hilfsprogramm auf demselben Gerät nach (`http://localhost:8777`), am Handy und wenn keins läuft beim
-**Cloud-Helfer** `https://video-player-helfer.walterhansi.workers.dev`. Nur Tonspuren und die volle Untertitel-Sprachliste gibt es
+**Cloud-Helfer** `https://video-player-helfer.alfred-oder.workers.dev`. Nur Tonspuren und die volle Untertitel-Sprachliste gibt es
 ausschließlich mit dem Hilfsprogramm.
 
 ## 🔄 Abgleich zwischen Geräten
