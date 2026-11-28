@@ -11,10 +11,13 @@ Kanal- und Playlist-Ansicht und „Überraschung“ (Ähnliches von anderen Kan�
 | Teil | Was er kann | Wo er läuft |
 |---|---|---|
 | **App** (`index.html`) | Abspielen, Abschnitt, Schleife, Tempo, Untertitel, SponsorBlock, Merkliste, Verlauf, Vor/Zurück | überall: GitHub Pages oder vom Hilfsprogramm |
-| **Hilfsprogramm** (`helfer.py`, Python + yt-dlp) | Suche, Abos, Kanal, Playlists, Überraschung, Sprachen-Liste | auf dem eigenen Gerät (Windows, Linux, Chromebook-Linux) |
+| **Hilfsprogramm** (`helfer.py`, Python + yt-dlp) | Suche, Abos, Kanal, Playlists, Überraschung, Sprachen-Liste, Tonspuren | auf dem eigenen Gerät (Windows, Linux, Chromebook-Linux) |
+| **Cloud-Helfer** (`cloud/worker.js`, Cloudflare Worker) | Suche, Abos, Kanal, Playlists, Überraschung | im Internet – für Geräte ohne Hilfsprogramm (Handy) |
 
 **Eine Adresse für alle Geräte:** https://walterhansi.github.io/video-player/ – auf PC, Handy und Chromebook dieselbe App.
-Die App fragt beim Hilfsprogramm auf demselben Gerät nach (`http://localhost:8777`). Läuft keins (z. B. am Handy), fehlen nur dessen Funktionen.
+Die App fragt zuerst beim Hilfsprogramm auf demselben Gerät nach (`http://localhost:8777`), am Handy und wenn keins läuft beim
+**Cloud-Helfer** `https://video-player-helfer.walterhansi.workers.dev`. Nur Tonspuren und die volle Untertitel-Sprachliste gibt es
+ausschließlich mit dem Hilfsprogramm.
 
 ## 🔄 Abgleich zwischen Geräten
 
@@ -45,7 +48,7 @@ Danach gleicht die App beim Öffnen, alle 2 Minuten und nach jeder Änderung ab.
 2. **Teilen → Player**: In der YouTube-App bei einem Video *Teilen* → *Player* wählen – das Video öffnet sich in der App.
 3. Unter dem Video gibt es große Knöpfe **⏪ 10 s · ⏯ · 10 s ⏩**; beim Scrollen der Listen bleibt das Video oben stehen.
 4. Abgleich verbinden (siehe oben), dann sind Merkliste, Abos usw. vom PC da.
-   Suche, Abos-Feed, Kanal usw. brauchen das Hilfsprogramm – das läuft auf dem Handy nicht.
+   Suche, Abos, Kanal, Playlists und Überraschung kommen am Handy vom Cloud-Helfer. Nur Tonspuren gibt es dort nicht.
 
 ### Chromebook
 
@@ -165,3 +168,8 @@ Tastenkürzel stehen im Tab *Hilfe*. Hat man ins Video geklickt, gelten YouTubes
 - Suche, Abos usw. brauchen das Hilfsprogramm auf dem Gerät – auf dem Handy gibt es daher nur die App-Funktionen.
 - Videos, deren Besitzer das Einbetten verbietet, laufen nicht – dann „YouTube ↗“ nehmen.
 - Bild-in-Bild gibt es im eingebetteten YouTube-Player nicht.
+
+## Cloud-Helfer aktualisieren
+
+`cloud/worker.js` läuft als Cloudflare Worker im Konto von walterhansi (kostenloser Tarif, bis 100 000 Anfragen am Tag).
+Nach Änderungen im Ordner `cloud`: `npx wrangler@4 deploy` (einmalig vorher `npx wrangler@4 login`).
