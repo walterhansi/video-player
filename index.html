@@ -674,8 +674,8 @@ async function api(path) {
     // Hilfsprogramm auf dem Gerät ist weg -> auf den Cloud-Helfer ausweichen
     if (base === LOCAL && HAS_CLOUD && !LOCAL_ONLY.test(path)) {
       API = CLOUD; base = CLOUD;
-      try { r = await fetch(CLOUD + '/api/' + path, { cache: 'no-store' }); } catch { throw new Error(OFF); }
-    } else throw new Error(OFF);
+      try { r = await fetch(CLOUD + '/api/' + path, { cache: 'no-store' }); } catch (e2) { throw new Error(OFF + ' [Cloud: ' + (e2 && e2.message || e2) + ']'); }
+    } else throw new Error(OFF + ' [' + (base === CLOUD ? 'Cloud' : base === LOCAL ? 'Gerät' : 'Seite') + (navigator.onLine ? '' : ', offline') + ']');
   }
   const ct = r.headers.get('content-type') || '';
   if (!ct.includes('json')) throw new Error(OFF);
