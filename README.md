@@ -119,6 +119,16 @@ Zeigt bis zu 30 Videos, die thematisch zum laufenden passen – **nie vom selben
 Quelle: YouTubes „Ähnliche Videos“ plus eine Suche nach den Schlagwörtern des Videos; Themennahes steht vorn, schon Gesehenes (✓) hinten.
 **🎲 neu mischen** würfelt die Reihenfolge neu. Beim ersten Mal dauert es einige Sekunden.
 
+## ⬇ Download (nur am PC)
+
+Knopf **⬇ Download** unter dem Video öffnet den Download-Bereich (braucht das Hilfsprogramm, also nur PC/Chromebook-Linux):
+- **Qualität**: bis 1080p · 720p · nur Ton (m4a)
+- **nur Abschnitt**: ist Start/Ende gesetzt, wird auf Wunsch nur dieses Stück gespeichert – genau geschnitten
+- ist eine **Tonspur** gewählt (z. B. Deutsch), wird diese gespeichert
+- Speicherort: `D:\Videos\Video-Player` (sonst `Videos\Video-Player` im Benutzerordner); Fortschrittsbalken, **📂 Zeigen** öffnet den Ordner mit der Datei markiert
+
+Nur für private Zwecke. YouTubes Nutzungsbedingungen erlauben das Herunterladen nicht; die Verantwortung liegt beim Nutzer.
+
 ## SponsorBlock (eingebaute Werbung überspringen)
 
 Viele Youtuber bauen selbst Werbung ins Video ein („Dieses Video wird gesponsert von …“). Dagegen hilft kein Werbeblocker.

@@ -368,7 +368,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.cors()
-        self.send_header("Access-Control-Allow-Methods", "GET")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -381,6 +382,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.cors()
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        """Aktionen mit Wirkung (Download starten, Ordner oeffnen) nur per POST mit JSON:
+        fremde Webseiten koennen das nicht unbemerkt ausloesen (Browser fragt vorher nach, nur unsere Seiten sind erlaubt)."""
+        u = urllib.parse.urlparse(self.path)
+        if self.headers.get("Origin") not in ALLOWED_ORIGINS or "json" not in (self.headers.get("Content-Type") or ""):
+            return self.send_json({"error": "nicht erlaubt"}, 403)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(min(n, 10000)) or b"{}")
+            if u.path == "/api/download":
+                self.send_json(start_download(body))
+            elif u.path == "/api/open":
+                self.send_json(open_download(body.get("id")))
+            elif u.path == "/api/dlremove":
+                DOWNLOADS.pop(body.get("id"), None)
+                self.send_json({"ok": True})
+            else:
+                self.send_json({"error": "unbekannt"}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e).replace("ERROR: ", "")[:300]}, 500)
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -419,6 +441,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(video_info((q.get("v") or [""])[0][:11]))
             elif u.path == "/api/chanvideos":
                 self.send_json(channel_videos((q.get("id") or [""])[0][:24]))
+            elif u.path == "/api/downloads":
+                self.send_json({"dir": DOWNLOAD_DIR, "jobs": sorted(DOWNLOADS.values(), key=lambda j: -j["started"])})
             elif u.path == "/api/audio":
                 self.send_json(audio_url((q.get("v") or [""])[0][:11], (q.get("lang") or [""])[0][:12]))
             elif u.path == "/api/similar":
@@ -448,6 +472,109 @@ def weekly_update():
         open(stamp, "w").close()
     except Exception:
         pass
+
+
+# ---------- Herunterladen (privat, nur am Geraet mit Hilfsprogramm) ----------
+def _download_dir():
+    for d in (r"D:\Videos", os.path.expanduser("~/Videos"), os.path.expanduser("~")):
+        if os.path.isdir(d):
+            return os.path.join(d, "Video-Player")
+    return os.path.join(ROOT, "downloads")
+
+
+DOWNLOAD_DIR = _download_dir()
+DOWNLOADS = {}
+QUALITY = {
+    "best": "bv*[height<=1080][ext=mp4]+ba[ext=m4a]{lang}/bv*[height<=1080]+ba{lang}/b[height<=1080]/b",
+    "720": "bv*[height<=720][ext=mp4]+ba[ext=m4a]{lang}/bv*[height<=720]+ba{lang}/b[height<=720]/b",
+    "audio": "ba[ext=m4a]{lang}/ba{lang}/ba",
+}
+
+
+def _fmt_time(t):
+    t = int(t)
+    return "%d-%02d" % (t // 60, t % 60)
+
+
+def start_download(o):
+    import threading
+    v = str(o.get("v") or "")[:11]
+    if len(v) != 11:
+        raise ValueError("Kein Video")
+    q = o.get("quality") if o.get("quality") in QUALITY else "best"
+    lang = str(o.get("audioLang") or "")[:12]
+    start, end = o.get("start"), o.get("end")
+    job_id = "%s-%d" % (v, int(time.time() * 1000))
+    job = {"id": job_id, "v": v, "title": o.get("title") or v, "quality": q, "status": "wartet", "percent": 0,
+           "speed": "", "eta": "", "file": None, "error": None, "started": time.time(),
+           "section": [start, end] if (start is not None or end is not None) else None, "lang": lang}
+    DOWNLOADS[job_id] = job
+    threading.Thread(target=_run_download, args=(job, lang, start, end), daemon=True).start()
+    return job
+
+
+def _run_download(job, lang, start, end):
+    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+    fmt = QUALITY[job["quality"]].format(lang="[language=%s]" % lang if lang else "")
+    suffix = ""
+    if job["section"]:
+        suffix = " (%s bis %s)" % (_fmt_time(start or 0), _fmt_time(end) if end is not None else "Ende")
+    if lang:
+        suffix += " [%s]" % lang
+    opts = {
+        "quiet": True, "no_warnings": True, "noprogress": True, "format": fmt,
+        "outtmpl": os.path.join(DOWNLOAD_DIR, "%(title).120B" + suffix + " [%(id)s].%(ext)s"),
+        "windowsfilenames": True, "overwrites": False, "continuedl": True,
+        "progress_hooks": [lambda d: _progress(job, d)],
+        "postprocessor_hooks": [lambda d: _post(job, d)],
+    }
+    if job["quality"] != "audio":
+        opts["merge_output_format"] = "mp4"
+    if job["section"]:
+        opts["download_ranges"] = yt_dlp.utils.download_range_func(None, [(float(start or 0), float(end) if end is not None else float("inf"))])
+        opts["force_keyframes_at_cuts"] = True
+    job["status"] = "lädt"
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info("https://www.youtube.com/watch?v=" + job["v"], download=True)
+            files = [d.get("filepath") for d in (info.get("requested_downloads") or []) if d.get("filepath")]
+            job["file"] = files[0] if files else None
+            job["title"] = info.get("title") or job["title"]
+        job["status"], job["percent"] = "fertig", 100
+    except Exception as e:
+        job["status"], job["error"] = "fehler", str(e).replace("ERROR: ", "")[:300]
+
+
+def _progress(job, d):
+    if d.get("status") == "downloading":
+        total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+        if total:
+            job["percent"] = round(100 * (d.get("downloaded_bytes") or 0) / total, 1)
+        sp, eta = d.get("speed"), d.get("eta")
+        job["speed"] = "%.1f MB/s" % (sp / 1e6) if sp else ""
+        job["eta"] = "%d s" % eta if eta else ""
+    elif d.get("status") == "finished":
+        job["percent"] = 100
+
+
+def _post(job, d):
+    if d.get("status") == "started":
+        job["status"] = "fügt zusammen"
+
+
+def open_download(job_id):
+    import subprocess
+    job = DOWNLOADS.get(job_id)
+    path = job and job.get("file")
+    if sys.platform.startswith("win"):
+        if path and os.path.exists(path):
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+        else:
+            os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+            os.startfile(DOWNLOAD_DIR)
+    else:
+        subprocess.Popen(["xdg-open", os.path.dirname(path) if path else DOWNLOAD_DIR])
+    return {"ok": True}
 
 
 RAW = "https://raw.githubusercontent.com/walterhansi/video-player/main/"

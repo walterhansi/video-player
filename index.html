@@ -57,6 +57,10 @@ body.theater .main>div:last-child{max-width:900px}
   .top .primary{padding:6px 10px}
   .box{padding:8px 10px}
 }
+.dljob{background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
+.dljob .bar{height:4px;background:var(--line);border-radius:2px;margin:5px 0;overflow:hidden}
+.dljob .bar i{display:block;height:100%;background:var(--acc)}
+#dlQ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px;min-height:1.6em}
 .meta button{background:none;border:1px solid transparent;color:#7fb6ff;padding:2px 6px;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .meta button:hover{border-color:var(--line);background:var(--panel)}
@@ -174,6 +178,7 @@ a{color:#7fb6ff}
         <button type="button" id="chanBtn" title="Weitere Videos dieses Kanals">👤 Kanal</button>
         <button type="button" id="plBtn" title="Playlists des Kanals, in denen dieses Video vorkommt">📃 Playlists</button>
         <button type="button" id="surBtn" title="Thematisch ähnliche Videos von anderen Kanälen">🎁 Überraschung</button>
+        <button type="button" id="dlBtn" title="Video auf dem PC speichern (braucht das Hilfsprogramm)">⬇ Download</button>
         <button type="button" id="openYt" title="Auf youtube.com öffnen">YouTube ↗</button>
         <span id="plNav" style="display:none">
           <span class="sep" style="display:inline-block;vertical-align:middle"></span>
@@ -181,6 +186,18 @@ a{color:#7fb6ff}
           <span class="lbl" id="plPos"></span>
           <button type="button" id="next" title="Nächstes Video der Playlist (Taste N)">⏭</button>
         </span>
+      </div>
+      <div class="box" id="dlBox" style="display:none">
+        <h3 style="display:flex;align-items:center;gap:8px">⬇ Download <span class="hint" id="dlWhere" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span></h3>
+        <div class="row" id="dlQ">
+          <span class="lbl">Qualität</span>
+          <button type="button" data-q="best">bis 1080p</button>
+          <button type="button" data-q="720">720p</button>
+          <button type="button" data-q="audio">nur Ton</button>
+        </div>
+        <div class="row" id="dlOpts"></div>
+        <div class="row"><button type="button" class="primary" id="dlGo">⬇ Herunterladen</button><button type="button" id="dlFolder">📂 Ordner öffnen</button></div>
+        <div id="dlJobs" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
       </div>
     </div>
 
@@ -1306,6 +1323,70 @@ if (SYNC.token && SYNC.gist) syncNow();
 $('ctlBack').onclick = () => seekBy(-10);
 $('ctlPlay').onclick = () => togglePlay();
 $('ctlFwd').onclick = () => seekBy(10);
+
+// ---------- Download (privat, nur am PC mit Hilfsprogramm) ----------
+const dl = { q: store.get('dlQuality', 'best'), timer: null, dir: '' };
+async function localPost(path, body) {
+  const base = await apiBase();
+  if (base === CLOUD) throw new Error('Download geht nur am PC mit laufendem Hilfsprogramm.');
+  const r = await fetch(base + '/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Fehler');
+  return d;
+}
+function dlOptsUi() {
+  document.querySelectorAll('#dlQ [data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === dl.q));
+  const o = $('dlOpts'); o.innerHTML = '';
+  const hasSec = S.start != null || S.end != null;
+  if (hasSec) {
+    const l = document.createElement('label'); l.className = 'lbl';
+    l.innerHTML = '<input type="checkbox" id="dlSec" checked> nur Abschnitt ';
+    l.append(fmt(S.start || 0) + ' – ' + (S.end != null ? fmt(S.end) : 'Ende'));
+    o.appendChild(l);
+  }
+  if (typeof dub !== 'undefined' && dub.lang) o.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '🔊 Tonspur: ' + dubName(dub.lang) }));
+  if (!o.children.length) o.style.display = 'none'; else o.style.display = '';
+}
+document.querySelectorAll('#dlQ [data-q]').forEach(b => b.onclick = () => { dl.q = b.dataset.q; store.set('dlQuality', dl.q); dlOptsUi(); });
+$('dlBtn').onclick = async () => {
+  const box = $('dlBox'), open = box.style.display === 'none';
+  box.style.display = open ? '' : 'none'; $('dlBtn').classList.toggle('on', open);
+  if (open) { dlOptsUi(); dlPoll(); }
+};
+$('dlGo').onclick = async () => {
+  if (!S.v) { toast('Erst ein Video abspielen'); return; }
+  const sec = $('dlSec') && $('dlSec').checked;
+  try {
+    await localPost('download', { v: S.v, title: S.title, quality: dl.q,
+      start: sec ? (S.start || 0) : null, end: sec ? S.end : null,
+      audioLang: (typeof dub !== 'undefined' && dub.lang) ? dub.lang : '' });
+    toast('Download gestartet'); dlPoll();
+  } catch (e) { toast(e.message); }
+};
+$('dlFolder').onclick = () => localPost('open', {}).catch(e => toast(e.message));
+async function dlPoll() {
+  clearTimeout(dl.timer);
+  let d;
+  try { d = await api('downloads'); } catch (e) { $('dlJobs').innerHTML = '<div class="warn">Download geht nur am PC mit laufendem Hilfsprogramm.</div>'; $('dlWhere').textContent = ''; return; }
+  $('dlWhere').textContent = d.dir || '';
+  const box = $('dlJobs'); box.innerHTML = '';
+  d.jobs.slice(0, 8).forEach(j => {
+    const el = document.createElement('div'); el.className = 'dljob';
+    const busy = !['fertig', 'fehler'].includes(j.status);
+    el.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><b class="t" style="flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span class="st lbl"></span></div><div class="bar"><i></i></div><div class="row" style="margin:0;gap:4px"></div>';
+    el.querySelector('.t').textContent = j.title + (j.section ? ' (' + fmt(j.section[0] || 0) + '–' + (j.section[1] != null ? fmt(j.section[1]) : 'Ende') + ')' : '') + (j.quality === 'audio' ? ' · nur Ton' : '');
+    el.querySelector('.st').textContent = j.status === 'lädt' ? Math.round(j.percent) + ' %' + (j.speed ? ' · ' + j.speed : '') : j.status === 'fehler' ? '⚠️ Fehler' : j.status === 'fertig' ? '✓ fertig' : j.status;
+    el.querySelector('.bar i').style.width = (j.status === 'fertig' ? 100 : j.percent) + '%';
+    if (j.status === 'fehler') el.querySelector('.bar').outerHTML = '<div class="lbl" style="margin:4px 0">' + j.error.replace(/</g, '&lt;') + '</div>';
+    const row = el.querySelector('.row');
+    if (j.status === 'fertig') { const b = document.createElement('button'); b.type = 'button'; b.textContent = '📂 Zeigen'; b.onclick = () => localPost('open', { id: j.id }).catch(e => toast(e.message)); row.appendChild(b); }
+    if (!busy) { const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Aus der Liste nehmen (Datei bleibt)'; x.onclick = () => localPost('dlremove', { id: j.id }).then(dlPoll); row.appendChild(x); }
+    if (!row.children.length) row.remove();
+    box.appendChild(el);
+  });
+  const active = d.jobs.some(j => !['fertig', 'fehler'].includes(j.status));
+  if (active || $('dlBox').style.display !== 'none') dl.timer = setTimeout(dlPoll, active ? 1000 : 5000);
+}
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
 
