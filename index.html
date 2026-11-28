@@ -646,13 +646,37 @@ render(); applySpeed();
 
 // ---------- Suche & Abos (über das Hilfsprogramm) ----------
 // Läuft die App vom Hilfsprogramm selbst (localhost:8777), sonst (z. B. GitHub Pages) beim Hilfsprogramm auf diesem Gerät nachfragen
-const API = (location.port === '8777' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? '' : 'http://localhost:8777';
-const OFF = 'Suche, Abos, Kanal, Playlists und Überraschung brauchen das Hilfsprogramm, und das läuft gerade nicht. '
-  + 'Windows: Doppelklick auf „Helfer starten.cmd“ (startet sonst automatisch). Chromebook: einmal das Linux-Terminal öffnen. '
-  + (API ? 'Fragt der Browser nach Zugriff auf Geräte im lokalen Netzwerk: „Zulassen“.' : '');
+// Wer beantwortet Suche & Co.?  1) das Hilfsprogramm auf diesem Gerät (localhost:8777)  2) sonst der Cloud-Helfer
+const LOCAL = 'http://localhost:8777';
+const CLOUD = 'https://video-player-helfer.walterhansi.workers.dev'; // Cloudflare Worker (cloud/worker.js)
+const ON_HELPER = location.port === '8777' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const IS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !/CrOS/.test(navigator.userAgent);
+const HAS_CLOUD = /^https:/.test(CLOUD);
+let API = ON_HELPER ? '' : (IS_PHONE && HAS_CLOUD ? CLOUD : null); // null = beim ersten Mal nachsehen
+const LOCAL_ONLY = /^(info|audio)\b/; // Sprachenliste und Tonspuren gibt es nur im Hilfsprogramm
+const OFF = HAS_CLOUD
+  ? 'Suche & Co. sind gerade nicht erreichbar (keine Internetverbindung?). Bitte gleich noch einmal versuchen.'
+  : 'Suche, Abos, Kanal, Playlists und Überraschung brauchen das Hilfsprogramm, und das läuft gerade nicht.';
+async function apiBase() {
+  if (API !== null) return API;
+  try {
+    const r = await fetch(LOCAL + '/api/ping', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+    if (r.ok) return (API = LOCAL);
+  } catch {}
+  return (API = HAS_CLOUD ? CLOUD : LOCAL);
+}
 async function api(path) {
+  let base = await apiBase();
+  if (base === CLOUD && LOCAL_ONLY.test(path)) throw new Error('nur mit Hilfsprogramm');
   let r;
-  try { r = await fetch(API + '/api/' + path, { cache: 'no-store' }); } catch { throw new Error(OFF); }
+  try { r = await fetch(base + '/api/' + path, { cache: 'no-store' }); }
+  catch {
+    // Hilfsprogramm auf dem Gerät ist weg -> auf den Cloud-Helfer ausweichen
+    if (base === LOCAL && HAS_CLOUD && !LOCAL_ONLY.test(path)) {
+      API = CLOUD; base = CLOUD;
+      try { r = await fetch(CLOUD + '/api/' + path, { cache: 'no-store' }); } catch { throw new Error(OFF); }
+    } else throw new Error(OFF);
+  }
   const ct = r.headers.get('content-type') || '';
   if (!ct.includes('json')) throw new Error(OFF);
   const d = await r.json();
@@ -742,7 +766,7 @@ async function addSub(text) {
     if (subs().some(s => s.id === c.id)) { toast(c.name + ' ist schon drin'); return; }
     store.set('subs', subs().concat(c).sort((a, b) => a.name.localeCompare(b.name, 'de')));
     renderSubs(); loadFeed(true); toast(c.name + ' hinzugefügt');
-  } catch (err) { toast(err.message === OFF ? 'Hilfsprogramm läuft nicht' : 'Kanal nicht gefunden'); }
+  } catch (err) { toast(err.message === OFF ? 'Gerade nicht erreichbar' : 'Kanal nicht gefunden'); }
 }
 $('subForm').onsubmit = e => { e.preventDefault(); addSub($('subIn').value.trim()); $('subIn').value = ''; };
 $('subCur').onclick = () => S.v ? addSub(S.v) : toast('Erst ein Video abspielen');
