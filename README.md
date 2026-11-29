@@ -86,7 +86,8 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 ## ⏱ 📅 Filter: Länge und Zeitraum
 
 Über den Listen in *Suche* und *Abos* (gilt auch für den Kanal und 🎁 Überraschung):
-- **Länge**: Alle · bis 20 Min · über 20 Min
+- **Länge**: **Alle** · **kürzer** · **länger** als [ 20 ] Min – die Minuten trägst du selbst ins Feld ein (wirkt sofort beim Tippen).
+  Videos mit unbekannter Länge werden nie ausgeblendet.
 - **Zeitraum** der Veröffentlichung: Alle · 24 Std · Woche · Monat · Jahr. Bei der Suche fragt die App YouTube direkt nach diesem
   Zeitraum (so wie der Filter in der YouTube-Suche); bei Abos, Kanal und Überraschung wird nach dem Datum gefiltert.
 

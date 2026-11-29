@@ -83,6 +83,7 @@ body.theater .main>div:last-child{max-width:900px}
 .fold h3 .hint{text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim);margin-left:auto}
 #ccAudio button.on,#ccLangs button.on,#ccSize button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 #lenFilter{gap:4px;font-size:13px}#lenFilter button{padding:3px 9px;font-size:13px}
+#lenFilter #lenMin{width:46px;padding:3px 6px;font-size:13px;text-align:center}
 .panel-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-weight:600}
 .panel-head span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-bottom:6px}
@@ -213,8 +214,11 @@ a{color:#7fb6ff}
         <div class="row" style="margin:0 0 4px;gap:4px" title="Nach Videolänge filtern">
           <span class="lbl" style="width:78px">⏱ Länge</span>
           <button type="button" data-len="all">Alle</button>
-          <button type="button" data-len="short">bis 20 Min</button>
-          <button type="button" data-len="long">über 20 Min</button>
+          <button type="button" data-len="short" title="Nur Videos bis zur eingetragenen Länge">kürzer</button>
+          <button type="button" data-len="long" title="Nur Videos über der eingetragenen Länge">länger</button>
+          <span class="lbl">als</span>
+          <input type="text" id="lenMin" inputmode="numeric" maxlength="3" autocomplete="off" title="Grenze in Minuten">
+          <span class="lbl">Min</span>
         </div>
         <div class="row" style="margin:0;gap:4px" title="Nach Zeitpunkt der Veröffentlichung filtern">
           <span class="lbl" style="width:78px">📅 Zeitraum</span>
@@ -294,7 +298,7 @@ a{color:#7fb6ff}
 const $ = id => document.getElementById(id);
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 // Diese Daten werden zwischen Geräten abgeglichen (Ansicht wie Breitbild oder eingeklappte Kästen bleibt pro Gerät)
-const SYNC_KEYS = ['saved', 'hist', 'subs', 'ccPref', 'audioPref', 'sbOn', 'sbCats', 'lenMode', 'dateMode', 'noShorts'];
+const SYNC_KEYS = ['saved', 'hist', 'subs', 'ccPref', 'audioPref', 'sbOn', 'sbCats', 'lenMode', 'lenMin', 'dateMode', 'noShorts'];
 // Eigene Namen im Browser-Speicher: auf walterhansi.github.io liegen auch andere Apps (z. B. ao Reader)
 const NS = 'vp:';
 const LS = { get: k => localStorage.getItem(NS + k), set: (k, v) => localStorage.setItem(NS + k, v) };
@@ -725,13 +729,13 @@ function ago(iso) {
 }
 function showWarn(box, msg) { box.innerHTML = '<div class="warn"></div>'; box.firstChild.textContent = msg; }
 // ---------- Längenfilter (Suche, Abos, Kanal, Überraschung) ----------
-const LEN_MIN = 20 * 60;
-let lenMode = store.get('lenMode', 'all');
+let lenMode = store.get('lenMode', 'all'); // all | short (kürzer) | long (länger)
+let lenMin = store.get('lenMin', 20);      // Grenze in Minuten
 const lastLists = {};
 let dateMode = store.get('dateMode', 'all');
 const DATE_MAX = { day: 1, week: 7, month: 31, year: 366 };
 function lenOk(it) {
-  if (lenMode !== 'all' && it.dur != null && (lenMode === 'short' ? it.dur > LEN_MIN : it.dur <= LEN_MIN)) return false; // unbekannte Länge nie verstecken
+  if (lenMode !== 'all' && it.dur != null && (lenMode === 'short' ? it.dur > lenMin * 60 : it.dur <= lenMin * 60)) return false; // unbekannte Länge nie verstecken
   if (dateMode !== 'all' && !it.fromSearch) { // Suchergebnisse filtert YouTube schon selbst
     if (!it.date) return false;
     if ((Date.now() - new Date(it.date)) / 864e5 > DATE_MAX[dateMode]) return false;
@@ -741,9 +745,18 @@ function lenOk(it) {
 function lenUi() {
   document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.classList.toggle('on', b.dataset.len === lenMode));
   document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.classList.toggle('on', b.dataset.when === dateMode));
+  if (document.activeElement !== $('lenMin')) $('lenMin').value = lenMin;
 }
 const relist = () => Object.entries(lastLists).forEach(([id, [arr, fn]]) => videoList($(id), arr, fn));
 document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.onclick = () => { lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi(); relist(); });
+$('lenMin').addEventListener('input', () => { // Minuten-Grenze: wirkt sofort beim Tippen
+  const n = parseInt($('lenMin').value, 10);
+  if (!(n >= 1)) return;
+  lenMin = n; store.set('lenMin', lenMin);
+  if (lenMode !== 'all') relist();
+});
+$('lenMin').addEventListener('blur', () => { $('lenMin').value = lenMin; }); // Ungültiges (leer, 0, Buchstaben) zurück auf den gültigen Wert
+$('lenMin').addEventListener('keydown', e => { if (e.key === 'Enter') $('lenMin').blur(); });
 document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.onclick = () => {
   dateMode = b.dataset.when; store.set('dateMode', dateMode); lenUi();
   relist();
@@ -1316,7 +1329,7 @@ function syncApply() {
   try { sb.on = store.get('sbOn', true); sb.cats = store.get('sbCats', SB_DEFAULT); sbSettings(); sbRender(); } catch {}
   try { cc.pref = store.get('ccPref', cc.pref); ccRender(); } catch {}
   try { dub.pref = store.get('audioPref', null); } catch {}
-  try { lenMode = store.get('lenMode', 'all'); dateMode = store.get('dateMode', 'all'); lenUi(); $('noShorts').checked = store.get('noShorts', true); } catch {}
+  try { lenMode = store.get('lenMode', 'all'); lenMin = store.get('lenMin', 20); dateMode = store.get('dateMode', 'all'); lenUi(); relist(); $('noShorts').checked = store.get('noShorts', true); } catch {}
 }
 function syncUi() {
   const box = $('syncBox'); if (!box) return;
