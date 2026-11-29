@@ -178,6 +178,8 @@ Die App nutzt den offiziellen YouTube-Player – und der zeigt Werbung, wenn der
 - **Playlists**: Playlist-Link einfügen. Rechts erscheint der Tab **Playlist** mit allen Videos (Nummer, Bild, Titel, Länge); das laufende ist rot markiert, ein Klick spielt ein anderes. Dazu ⏮ ⏭ unter dem Video oder Taste **N**/**P**. Startest du ein einzelnes Video, verschwindet der Tab wieder.
 - **Sichern**: Tab *Hilfe* → „Listen sichern“ speichert Merkliste und Verlauf als Datei.
 
+**Version**: steht ganz unten im Tab *Hilfe* (z. B. „Version 40“). So siehst du, ob PC und Handy dieselbe Fassung haben.
+
 Tastenkürzel stehen im Tab *Hilfe*. Hat man ins Video geklickt, gelten YouTubes eigene Tasten – einmal neben das Video klicken, dann wieder die des Players.
 
 ## Grenzen

@@ -289,6 +289,7 @@ a{color:#7fb6ff}
         </div>
         <p class="row"><button type="button" id="export">Listen sichern</button><button type="button" id="import">Listen laden</button></p>
         <input type="file" id="importFile" accept="application/json" style="display:none">
+        <p class="lbl" id="appVer" style="font-size:12px;margin:14px 0 0"></p>
       </div>
     </div>
   </div>
@@ -1452,6 +1453,14 @@ async function dlPoll() {
 renderSubs();
 { const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); (b && b.style.display !== 'none' ? b : document.querySelector('.tabs button[data-tab="saved"]')).click(); }
 
+// Versionsnummer anzeigen (Tab Hilfe) = Nummer des Offline-Speichers „player-vNN“ aus sw.js
+async function showVersion() {
+  let v = 0;
+  try { for (const k of await caches.keys()) { const m = k.match(/^player-v(\d+)$/); if (m) v = Math.max(v, +m[1]); } } catch {}
+  if (!v) try { v = +((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/player-v(\d+)/) || [])[1] || 0; } catch {}
+  $('appVer').textContent = v ? 'Version ' + v : '';
+}
+showVersion();
 const first = parseInput(location.href);
 if (first) play(first);
 if ('launchQueue' in window) launchQueue.setConsumer(p => { if (p.targetURL) { const r = parseInput(p.targetURL); if (r) play(r); } });
