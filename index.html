@@ -34,6 +34,7 @@ body.theater .main>div:last-child{max-width:900px}
 #stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;width:min(100%, calc((100vh - 70px) * 16 / 9));margin:0 auto}
 #stage:fullscreen{border-radius:0;aspect-ratio:auto}
 #player,#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#shield{position:absolute;inset:0;z-index:2;display:none}body.quiet #shield{display:block} /* Ruhige Ansicht: Maus erreicht YouTube nicht */
 #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px}
 .title{margin:10px 2px 2px;font-weight:600;min-height:1.4em}
 .ctl{display:flex;gap:6px;margin:8px 0 4px}
@@ -120,7 +121,7 @@ a{color:#7fb6ff}
 
   <div class="main">
     <div>
-      <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen oder Suchbegriff eintippen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
+      <div id="stage"><div id="player"></div><div id="shield"></div><div id="empty">Link oben einfügen oder Suchbegriff eintippen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
       <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
@@ -174,6 +175,7 @@ a{color:#7fb6ff}
       <div class="row" style="margin-top:12px">
         <button type="button" id="save">☆ Merken</button>
         <button type="button" id="copy" title="Link mit Abschnitt kopieren">🔗 Link kopieren</button>
+        <button type="button" id="quiet" title="Ruhige Ansicht: keine YouTube-Leiste und keine Einblendungen beim Drüberfahren. Klick aufs Video = Pause/Weiter, Doppelklick = Vollbild">🤫 Ruhige Ansicht</button>
         <button type="button" id="theater" title="Breitbild: Video über die ganze Breite, Listen darunter (Taste T)">▭ Breit</button>
         <button type="button" id="fs" title="Vollbild (Taste F)">⛶ Vollbild</button>
         <button type="button" id="plBtn" title="Sucht die Playlists des Kanals, in denen dieses Video vorkommt">📃 In Playlists suchen</button>
@@ -378,13 +380,14 @@ const thumb = v => `https://i.ytimg.com/vi/${v}/mqdefault.jpg`;
 // ---------- Zustand ----------
 const S = { v: null, list: null, start: null, end: null, loop: false, speed: store.get('speed', 1), title: '' };
 let player = null, ready = false, pending = null, apiReady = false;
+let quiet = store.get('quiet', false); // Ruhige Ansicht
 
 window.onYouTubeIframeAPIReady = () => { apiReady = true; if (pending) { const p = pending; pending = null; play(p); } };
 if (window.YT && YT.Player) apiReady = true; // Schnittstelle war schon vor diesem Skript geladen
 
 function makePlayer(opts) {
   $('empty').style.display = 'none';
-  const vars = { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin, start: Math.floor(opts.start || 0) };
+  const vars = { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, controls: quiet ? 0 : 1, origin: location.origin, start: Math.floor(opts.start || 0) };
   if (opts.list) { vars.listType = 'playlist'; vars.list = opts.list; vars.index = opts.index || 0; }
   player = new YT.Player('player', {
     host: 'https://www.youtube.com',
@@ -1259,6 +1262,26 @@ function toggleTheater(force) {
 }
 $('theater').onclick = () => toggleTheater();
 toggleTheater(store.get('theater', false));
+
+// ---------- Ruhige Ansicht: ohne YouTube-Leiste und Einblendungen ----------
+function setQuiet(on) {
+  quiet = on; store.set('quiet', on);
+  document.body.classList.toggle('quiet', on); $('quiet').classList.toggle('on', on);
+  if (player && ready) rebuildPlayer();
+}
+function rebuildPlayer() { // die YouTube-Leiste lässt sich nur beim Anlegen des Players ein-/ausschalten
+  const t = player.getCurrentTime ? player.getCurrentTime() : 0; // läuft danach an derselben Stelle weiter (sofortiges Anhalten würde YouTubes Pausen-Einblendung auslösen)
+  const index = S.list && player.getPlaylistIndex ? Math.max(0, player.getPlaylistIndex()) : 0;
+  try { player.destroy(); } catch {}
+  if (!$('player')) { const d = document.createElement('div'); d.id = 'player'; $('stage').prepend(d); }
+  player = null; ready = false; cc.applied = false; // Untertitel im neuen Player wieder einschalten
+  makePlayer({ v: S.v, list: S.list, index, start: t });
+}
+let shieldT = null;
+$('shield').addEventListener('click', () => { clearTimeout(shieldT); shieldT = setTimeout(togglePlay, 250); }); // kurz warten: vielleicht Doppelklick
+$('shield').addEventListener('dblclick', () => { clearTimeout(shieldT); toggleFs(); });
+$('quiet').onclick = () => setQuiet(!quiet);
+setQuiet(quiet);
 
 // ---------- Abgleich zwischen Geräten über eine private GitHub-Notiz (Gist) ----------
 const GH = 'https://api.github.com', GIST_FILE = 'video-player.json', GIST_DESC = 'video-player-sync';

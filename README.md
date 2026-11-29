@@ -22,7 +22,7 @@ ausschließlich mit dem Hilfsprogramm.
 ## 🔄 Abgleich zwischen Geräten
 
 Merkliste, Verlauf, Abos und Einstellungen (Untertitel, Tonspur, SponsorBlock, Filter) sind auf allen Geräten gleich –
-gespeichert in einer **privaten Notiz (Gist) in deinem GitHub-Konto**. Ansicht-Einstellungen (Breitbild, eingeklappte Kästen) bleiben pro Gerät.
+gespeichert in einer **privaten Notiz (Gist) in deinem GitHub-Konto**. Ansicht-Einstellungen (Breitbild, Ruhige Ansicht, eingeklappte Kästen) bleiben pro Gerät.
 
 1. Einmal einen Schlüssel erstellen: https://github.com/settings/tokens/new?scopes=gist&description=Video-Player
    (Ablauf z. B. „No expiration“, nur **gist** ankreuzen → *Generate token* → kopieren).
@@ -163,6 +163,10 @@ Die App nutzt den offiziellen YouTube-Player – und der zeigt Werbung, wenn der
 ## So geht's
 
 - **◀ ▶ Vor/Zurück**: links neben dem Eingabefeld – wie im Browser zwischen den zuletzt gespielten Videos wechseln. Das Video geht an der Stelle weiter, an der du es verlassen hast (samt Abschnitt). Auch mit **Alt+←/→** oder den Seitentasten der Maus.
+- **🤫 Ruhige Ansicht** (Schalter): keine YouTube-Leiste und keine Einblendungen beim Drüberfahren mit der Maus.
+  Klick aufs Video = Pause/Weiter, Doppelklick = Vollbild; Spulen mit ⏪ ⏩ oder den Tasten. Tastenkürzel wirken immer, auch nach einem Klick ins Video.
+  YouTubes eigene Menüs (z. B. Qualität) sind dann nicht erreichbar – kurz ausschalten. Beim Umschalten läuft das Video an derselben Stelle weiter.
+  Die Einstellung gilt pro Gerät.
 - **▭ Breit** (Taste **T**): Video über die ganze Fensterbreite, die Listen rutschen darunter. Nochmal drücken = zurück. Das Video wird nie höher als das Fenster.
 - **Kästen einklappen**: *Abschnitt*, *Untertitel & Sprache* und *Tempo* per Klick auf die Überschrift; zugeklappt steht rechts der aktuelle Stand.
 - **Link einfügen**: oben ins Feld – oder einfach irgendwo im Player **Strg+V**. Link aufs Fenster ziehen geht auch.
