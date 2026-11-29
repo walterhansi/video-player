@@ -20,8 +20,8 @@ button{background:var(--panel);border:1px solid var(--line);border-radius:8px;pa
 button:hover{border-color:#4a4a57}
 button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-input[type=text]{background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
-input[type=text]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
+input[type=text],input[type=search]{background:#0e0e12;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+input[type=text]:focus,input[type=search]:focus{outline:2px solid #4a4a57;outline-offset:-1px}
 .wrap{max-width:2400px;margin:0 auto;padding:10px 14px 40px}
 .top{display:flex;gap:8px;margin-bottom:12px}
 .top input{flex:1}
@@ -41,7 +41,7 @@ body.theater .main>div:last-child{max-width:900px}
 @media (pointer:coarse){
   .ctl button{flex:1;font-size:18px;padding:10px}
   button{padding:9px 13px;font-size:15px}
-  input[type=text],select{font-size:16px;padding:9px 10px}
+  input[type=text],input[type=search],select{font-size:16px;padding:9px 10px}
   .tabs{overflow-x:auto;scrollbar-width:none}
   .tabs button{flex:0 0 auto;padding:9px 12px;font-size:14px}
   .item{padding:7px}
@@ -113,13 +113,13 @@ a{color:#7fb6ff}
   <form class="top" id="form">
     <button type="button" class="nav" id="navBack" title="Voriges Video (Alt+←)" disabled>◀</button>
     <button type="button" class="nav" id="navFwd" title="Nächstes Video (Alt+→)" disabled>▶</button>
-    <input type="text" id="url" placeholder="YouTube-Link oder Video-ID einfügen (Strg+V geht überall)" autocomplete="off" spellcheck="false">
-    <button class="primary" type="submit">Abspielen</button>
+    <input type="search" id="url" placeholder="YouTube-Link einfügen oder suchen …" enterkeyhint="go" autocomplete="off" spellcheck="false">
+    <button class="primary" type="submit" id="goBtn">▶ Abspielen</button>
   </form>
 
   <div class="main">
     <div>
-      <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
+      <div id="stage"><div id="player"></div><div id="empty">Link oben einfügen oder Suchbegriff eintippen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
       <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
@@ -227,9 +227,9 @@ a{color:#7fb6ff}
         </div>
       </div>
       <div id="tab-search" style="display:none">
-        <form class="side-in" id="searchForm"><input type="text" id="q" placeholder="Auf YouTube suchen …" autocomplete="off"><button type="submit">🔍</button></form>
+        <div id="searchHead" class="panel-head" style="display:none"></div>
         <div id="panelHead" class="panel-head" style="display:none"></div>
-        <div id="searchRes" class="list"></div>
+        <div id="searchRes" class="list"><div class="none">Suchbegriff oben ins Feld schreiben und Enter drücken.</div></div>
       </div>
       <div id="tab-subs" style="display:none">
         <details id="subsBox"><summary>Kanäle verwalten (<span id="subCount">0</span>)</summary>
@@ -591,7 +591,25 @@ function render() {
 }
 
 // ---------- Bedienung ----------
-$('form').onsubmit = e => { e.preventDefault(); const r = parseInput($('url').value); play(r); if (r) { $('url').value = ''; $('url').blur(); } };
+// Oberes Feld: Link oder Video-ID → abspielen, alles andere → auf YouTube suchen
+function inputKind(raw) {
+  raw = (raw || '').trim();
+  if (!raw) return null;
+  if (/^[a-zäöüß]{11}$/.test(raw)) return 'search'; // 11 Kleinbuchstaben (z. B. „kettlebells“) sind eher ein Suchwort als eine Video-ID
+  if (parseInput(raw)) return 'play';
+  if (!/\s/.test(raw) && /^https?:\/\/|youtu\.?be/i.test(raw)) return 'link'; // ein Link, aber kein Video → Hinweis
+  return 'search';
+}
+const goLabel = () => { $('goBtn').textContent = inputKind($('url').value) === 'search' ? '🔍 Suchen' : '▶ Abspielen'; };
+$('url').addEventListener('input', goLabel);
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const raw = $('url').value.trim(), k = inputKind(raw);
+  if (!k) { $('url').focus(); return; }
+  if (k === 'search') { $('url').blur(); runSearch(raw); return; } // Suchbegriff bleibt zum Verfeinern stehen
+  const r = parseInput(raw); play(r);
+  if (r) { $('url').value = ''; $('url').blur(); goLabel(); }
+};
 $('setStart').onclick = setStartNow; $('setEnd').onclick = setEndNow;
 $('loop').onclick = toggleLoop; $('playSec').onclick = playSection;
 $('clearSec').onclick = () => { S.start = S.end = null; S.loop = false; syncUi(); };
@@ -729,8 +747,8 @@ const relist = () => Object.entries(lastLists).forEach(([id, [arr, fn]]) => vide
 document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.onclick = () => { lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi(); relist(); });
 document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.onclick = () => {
   dateMode = b.dataset.when; store.set('dateMode', dateMode); lenUi();
-  if (lastSearch && $('panelHead').style.display === 'none') $('searchForm').requestSubmit(); // Suche mit neuem Zeitraum wiederholen
   relist();
+  if (lastSearch && $('panelHead').style.display === 'none') runSearch(lastSearch); // Suche mit neuem Zeitraum wiederholen
 });
 lenUi();
 function videoList(box, all, subFn) {
@@ -749,21 +767,29 @@ function videoList(box, all, subFn) {
   });
   if (hidden) { const n = document.createElement('div'); n.className = 'none'; n.textContent = hidden + (hidden === 1 ? ' Video' : ' Videos') + ' ausgeblendet (Filter oben).'; box.appendChild(n); }
 }
-let lastSearch = '';
+let lastSearch = '', searchNo = 0;
 const fmtViews = n => n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio. Aufrufe' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd. Aufrufe' : n + ' Aufrufe';
-$('searchForm').onsubmit = async e => {
-  e.preventDefault();
-  const q = $('q').value.trim(); if (!q) return;
-  lastSearch = q;
-  if (/^https?:|youtu/.test(q)) { play(parseInput(q)); return; }
+async function runSearch(q) {
+  q = (q || '').trim(); if (!q) return;
+  lastSearch = q; const no = ++searchNo;
+  document.querySelector('.tabs button[data-tab="search"]').click();
   $('panelHead').style.display = 'none';
+  const h = $('searchHead'); h.innerHTML = '<span></span>'; h.firstChild.textContent = '🔍 „' + q + '“'; h.style.display = '';
   $('searchRes').innerHTML = '<div class="none">Sucht …</div>';
+  showResults();
   try {
     const res = await api('search?q=' + encodeURIComponent(q) + (dateMode !== 'all' ? '&when=' + dateMode : ''));
+    if (no !== searchNo) return; // inzwischen neu gesucht
     if (dateMode !== 'all') res.forEach(it => it.fromSearch = true);
     videoList($('searchRes'), res, it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));
-  } catch (err) { showWarn($('searchRes'), err.message); }
-};
+  } catch (err) { if (no === searchNo) showWarn($('searchRes'), err.message); }
+  if (no === searchNo) showResults(); // jetzt ist die Liste lang genug, um ganz hinzuscrollen
+}
+function showResults() { // am Handy zu den Ergebnissen unter dem oben stehenden Video scrollen
+  if (!matchMedia('(max-width:700px)').matches) return;
+  const t = document.querySelector('.tabs');
+  scrollTo({ top: t.getBoundingClientRect().top + scrollY - $('stage').offsetHeight - 8, behavior: 'smooth' });
+}
 const subs = () => store.get('subs', []);
 function renderSubs() {
   const l = subs(); $('subCount').textContent = l.length; $('subList').innerHTML = '';
@@ -1007,6 +1033,7 @@ ccRender();
 // ---------- Kanal & Playlists des laufenden Videos ----------
 function showPanel(title, extra) {
   document.querySelector('.tabs button[data-tab="search"]').click();
+  $('searchHead').style.display = 'none';
   const h = $('panelHead'); h.innerHTML = ''; h.style.display = '';
   const t = document.createElement('span'); t.textContent = title; h.appendChild(t);
   if (extra) h.appendChild(extra);

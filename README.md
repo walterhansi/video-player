@@ -76,7 +76,9 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 
 ## Suche und Abos
 
-- **Suche**: Tab *Suche*, Begriff eingeben, Enter. Klick auf ein Ergebnis spielt es ab.
+- **Suche**: Suchbegriff einfach ins obere Feld tippen (dasselbe Feld wie für Links), Enter oder **🔍 Suchen**.
+  Die Ergebnisse erscheinen im Tab *Suche*, der Begriff bleibt oben stehen und lässt sich verfeinern. Klick auf ein Ergebnis spielt es ab.
+  Das Feld erkennt selbst, was gemeint ist: ein YouTube-Link oder eine Video-ID wird abgespielt (Knopf zeigt **▶ Abspielen**), alles andere wird gesucht.
 - **Abos**: Tab *Abos* → *Kanäle verwalten*. Kanal-Link, `@Name` oder einen Video-Link des Kanals eintragen – oder beim laufenden Video „+ Kanal des laufenden Videos“.
   Darunter stehen die neuesten Videos aller eingetragenen Kanäle, neueste zuerst (Shorts lassen sich ausblenden).
 - Diese Abos gehören nur dem Player, nicht deinem YouTube-Konto (bewusst ohne Login).
