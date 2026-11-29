@@ -204,7 +204,7 @@ a{color:#7fb6ff}
     <div>
       <div class="tabs">
         <button type="button" data-tab="pl" id="plTab" style="display:none">Playlist</button>
-        <button type="button" data-tab="search">Suche</button>
+        <button type="button" data-tab="search" id="resTab" style="display:none" title="Suche, Kanal, Playlists, Überraschung">Ergebnisse</button>
         <button type="button" data-tab="subs">Abos</button>
         <button type="button" data-tab="saved" class="on">Merkliste</button>
         <button type="button" data-tab="hist">Verlauf</button>
@@ -232,7 +232,7 @@ a{color:#7fb6ff}
       <div id="tab-search" style="display:none">
         <div id="searchHead" class="panel-head" style="display:none"></div>
         <div id="panelHead" class="panel-head" style="display:none"></div>
-        <div id="searchRes" class="list"><div class="none">Suchbegriff oben ins Feld schreiben und Enter drücken.</div></div>
+        <div id="searchRes" class="list"></div>
       </div>
       <div id="tab-subs" style="display:none">
         <details id="subsBox"><summary>Kanäle verwalten (<span id="subCount">0</span>)</summary>
@@ -780,11 +780,12 @@ function videoList(box, all, subFn) {
   if (hidden) { const n = document.createElement('div'); n.className = 'none'; n.textContent = hidden + (hidden === 1 ? ' Video' : ' Videos') + ' ausgeblendet (Filter oben).'; box.appendChild(n); }
 }
 let lastSearch = '', searchNo = 0;
+function openResults() { const b = $('resTab'); b.style.display = ''; b.click(); } // Tab „Ergebnisse“ erscheint erst, wenn es etwas zu zeigen gibt
 const fmtViews = n => n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio. Aufrufe' : n >= 1e3 ? Math.round(n / 1e3) + ' Tsd. Aufrufe' : n + ' Aufrufe';
 async function runSearch(q) {
   q = (q || '').trim(); if (!q) return;
   lastSearch = q; const no = ++searchNo;
-  document.querySelector('.tabs button[data-tab="search"]').click();
+  openResults();
   $('panelHead').style.display = 'none';
   const h = $('searchHead'); h.innerHTML = '<span></span>'; h.firstChild.textContent = '🔍 „' + q + '“'; h.style.display = '';
   $('searchRes').innerHTML = '<div class="none">Sucht …</div>';
@@ -1044,7 +1045,7 @@ ccRender();
 
 // ---------- Kanal & Playlists des laufenden Videos ----------
 function showPanel(title, extra) {
-  document.querySelector('.tabs button[data-tab="search"]').click();
+  openResults();
   $('searchHead').style.display = 'none';
   const h = $('panelHead'); h.innerHTML = ''; h.style.display = '';
   const t = document.createElement('span'); t.textContent = title; h.appendChild(t);
@@ -1426,7 +1427,7 @@ async function dlPoll() {
   if (active || $('dlBox').style.display !== 'none') dl.timer = setTimeout(dlPoll, active ? 1000 : 5000);
 }
 renderSubs();
-{ const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); if (b) b.click(); }
+{ const b = document.querySelector('.tabs button[data-tab="' + store.get('tab', 'saved') + '"]'); (b && b.style.display !== 'none' ? b : document.querySelector('.tabs button[data-tab="saved"]')).click(); }
 
 const first = parseInput(location.href);
 if (first) play(first);

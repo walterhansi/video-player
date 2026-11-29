@@ -77,7 +77,7 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 ## Suche und Abos
 
 - **Suche**: Suchbegriff einfach ins obere Feld tippen (dasselbe Feld wie für Links), Enter oder **🔍 Suchen**.
-  Die Ergebnisse erscheinen im Tab *Suche*, der Begriff bleibt oben stehen und lässt sich verfeinern. Klick auf ein Ergebnis spielt es ab.
+  Die Ergebnisse erscheinen im Tab *Ergebnisse* (er taucht erst nach der ersten Suche auf), der Begriff bleibt oben stehen und lässt sich verfeinern. Klick auf ein Ergebnis spielt es ab.
   Das Feld erkennt selbst, was gemeint ist: ein YouTube-Link oder eine Video-ID wird abgespielt (Knopf zeigt **▶ Abspielen**), alles andere wird gesucht.
 - **Abos**: Tab *Abos* → *Kanäle verwalten*. Kanal-Link, `@Name` oder einen Video-Link des Kanals eintragen – oder beim laufenden Video „+ Kanal des laufenden Videos“.
   Darunter stehen die neuesten Videos aller eingetragenen Kanäle, neueste zuerst (Shorts lassen sich ausblenden).
@@ -85,7 +85,7 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 
 ## ⏱ 📅 Filter: Länge und Zeitraum
 
-Über den Listen in *Suche* und *Abos* (gilt auch für den Kanal und 🎁 Überraschung):
+Über den Listen in *Ergebnisse* und *Abos* (gilt auch für den Kanal und 🎁 Überraschung):
 - **Länge**: **Alle** · **kürzer** · **länger** als [ 20 ] Min – die Minuten trägst du selbst ins Feld ein (wirkt sofort beim Tippen).
   Videos mit unbekannter Länge werden nie ausgeblendet.
 - **Zeitraum** der Veröffentlichung: Alle · 24 Std · Woche · Monat · Jahr. Bei der Suche fragt die App YouTube direkt nach diesem
@@ -112,7 +112,7 @@ Kasten **Untertitel & Sprache** unter dem Abschnitt (wie der Abschnitt per Klick
 Unter dem Videotitel stehen **👤 Kanal** und – wenn eine Playlist läuft – **📃 Playlist-Name (Position)**. Klick auf den Kanal zeigt
 dessen Videos, Klick auf die Playlist öffnet ihren Inhalt im Tab *Playlist*.
 
-- **👤 Kanalname** (unter dem Titel): zeigt die neuesten 60 Videos des Kanals im Tab *Suche*, mit Knopf **+ Abo**.
+- **👤 Kanalname** (unter dem Titel): zeigt die neuesten 60 Videos des Kanals im Tab *Ergebnisse*, mit Knopf **+ Abo**.
 - **📃 In Playlists suchen** (Knopf): durchsucht die Playlists des Kanals nach dem laufenden Video (beim ersten Mal bis ca. 20 s, danach gemerkt). Klick auf eine Playlist spielt sie ab dieser Stelle weiter.
   Playlists anderer Leute lassen sich nicht ermitteln – das gibt YouTube nicht heraus.
 
