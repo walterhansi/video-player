@@ -175,8 +175,7 @@ a{color:#7fb6ff}
         <button type="button" id="copy" title="Link mit Abschnitt kopieren">🔗 Link kopieren</button>
         <button type="button" id="theater" title="Breitbild: Video über die ganze Breite, Listen darunter (Taste T)">▭ Breit</button>
         <button type="button" id="fs" title="Vollbild (Taste F)">⛶ Vollbild</button>
-        <button type="button" id="chanBtn" title="Weitere Videos dieses Kanals">👤 Kanal</button>
-        <button type="button" id="plBtn" title="Playlists des Kanals, in denen dieses Video vorkommt">📃 Playlists</button>
+        <button type="button" id="plBtn" title="Sucht die Playlists des Kanals, in denen dieses Video vorkommt">📃 In Playlists suchen</button>
         <button type="button" id="surBtn" title="Thematisch ähnliche Videos von anderen Kanälen">🎁 Überraschung</button>
         <button type="button" id="dlBtn" title="Video auf dem PC speichern (braucht das Hilfsprogramm)">⬇ Download</button>
         <button type="button" id="openYt" title="Auf youtube.com öffnen">YouTube ↗</button>
@@ -1043,7 +1042,7 @@ async function curChannel() {
   if (cc.info && cc.forV === S.v && cc.info.channelId) return { id: cc.info.channelId, name: cc.info.channel };
   return api('channel?url=' + S.v);
 }
-$('chanBtn').onclick = async () => {
+$('metaChan').onclick = async () => { // Klick auf den Kanalnamen unter dem Titel
   if (!S.v) { toast('Erst ein Video abspielen'); return; }
   showPanel('👤 Kanal wird geladen …');
   $('searchRes').innerHTML = '<div class="none">Lädt …</div>';
@@ -1172,7 +1171,6 @@ function metaUi() {
     pl.textContent = '📃 ' + plTitle + (idx >= 0 && n ? '  (' + (idx + 1) + '/' + n + ')' : '');
   }
 }
-$('metaChan').onclick = () => $('chanBtn').click();
 $('metaPl').onclick = () => { const b = $('plTab'); if (b.style.display !== 'none') b.click(); };
 
 // ---------- Tonspur wählen (z. B. deutsche Synchronfassung) ----------

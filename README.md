@@ -85,7 +85,7 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 
 ## ⏱ 📅 Filter: Länge und Zeitraum
 
-Über den Listen in *Suche* und *Abos* (gilt auch für 👤 Kanal und 🎁 Überraschung):
+Über den Listen in *Suche* und *Abos* (gilt auch für den Kanal und 🎁 Überraschung):
 - **Länge**: Alle · bis 20 Min · über 20 Min
 - **Zeitraum** der Veröffentlichung: Alle · 24 Std · Woche · Monat · Jahr. Bei der Suche fragt die App YouTube direkt nach diesem
   Zeitraum (so wie der Filter in der YouTube-Suche); bei Abos, Kanal und Überraschung wird nach dem Datum gefiltert.
@@ -111,8 +111,8 @@ Kasten **Untertitel & Sprache** unter dem Abschnitt (wie der Abschnitt per Klick
 Unter dem Videotitel stehen **👤 Kanal** und – wenn eine Playlist läuft – **📃 Playlist-Name (Position)**. Klick auf den Kanal zeigt
 dessen Videos, Klick auf die Playlist öffnet ihren Inhalt im Tab *Playlist*.
 
-- **👤 Kanal**: zeigt die neuesten 60 Videos des Kanals im Tab *Suche*, mit Knopf **+ Abo**.
-- **📃 Playlists**: durchsucht die Playlists des Kanals nach dem laufenden Video (beim ersten Mal bis ca. 20 s, danach gemerkt). Klick auf eine Playlist spielt sie ab dieser Stelle weiter.
+- **👤 Kanalname** (unter dem Titel): zeigt die neuesten 60 Videos des Kanals im Tab *Suche*, mit Knopf **+ Abo**.
+- **📃 In Playlists suchen** (Knopf): durchsucht die Playlists des Kanals nach dem laufenden Video (beim ersten Mal bis ca. 20 s, danach gemerkt). Klick auf eine Playlist spielt sie ab dieser Stelle weiter.
   Playlists anderer Leute lassen sich nicht ermitteln – das gibt YouTube nicht heraus.
 
 ## 🎁 Überraschung
