@@ -74,6 +74,12 @@ und **jeden Tag holt es den neuesten Stand der App von GitHub** (GitHub ist die 
 Hilfsprogramm selbst, startet es sich neu.
 Abspielen, Merkliste und Verlauf gehen auch ohne.
 
+## 📷 QR-Code scannen
+
+- Knopf **📷** neben *Abspielen* (nur auf Geräten mit Kamera): Kamera öffnet sich, QR-Code in den Rahmen halten – ein YouTube-Link darin wird sofort abgespielt (mit Startzeit, falls der Link eine hat). *Abbrechen* oder Esc schließt.
+- Erkennung zuerst mit der eingebauten Funktion des Browsers, sonst mit `jsQR.js` (jsQR 1.4.0, Apache-2.0). Das Kamerabild bleibt auf dem Gerät.
+- Beim ersten Mal fragt der Browser, ob die App die Kamera benutzen darf.
+
 ## Suche und Abos
 
 - **Suche**: Suchbegriff einfach ins obere Feld tippen (dasselbe Feld wie für Links), Enter oder **🔍 Suchen**.

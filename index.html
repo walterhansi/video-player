@@ -101,6 +101,12 @@ details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-bottom:6px
 .none{color:var(--dim);font-size:13px;padding:6px 2px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a2a33;border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
+#qrBox{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#qrBox.show{display:flex}
+#qrWrap{position:relative;width:min(92vw,70vh,560px);aspect-ratio:1;border-radius:12px;overflow:hidden;background:#000}
+#qrVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#qrWrap::after{content:"";position:absolute;inset:14%;border:3px solid rgba(255,255,255,.85);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+#qrMsg{color:var(--text);text-align:center;max-width:560px}
 .help{font-size:13px;color:var(--dim)}
 .help table{border-collapse:collapse;width:100%}
 .help td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -116,6 +122,7 @@ a{color:#7fb6ff}
     <button type="button" class="nav" id="navBack" title="Voriges Video (Alt+←)" disabled>◀</button>
     <button type="button" class="nav" id="navFwd" title="Nächstes Video (Alt+→)" disabled>▶</button>
     <input type="search" id="url" placeholder="YouTube-Link einfügen oder suchen …" enterkeyhint="go" autocomplete="off" spellcheck="false">
+    <button type="button" class="nav" id="qrBtn" title="QR-Code mit der Kamera scannen" hidden>📷</button>
     <button class="primary" type="submit" id="goBtn">▶ Abspielen</button>
   </form>
 
@@ -252,6 +259,7 @@ a{color:#7fb6ff}
       <div id="tab-hist" class="list" style="display:none"></div>
       <div id="tab-help" class="help" style="display:none">
         <table>
+          <tr><td>📷</td><td>QR-Code mit der Kamera scannen (YouTube-Link, z. B. von einer Übungskarte)</td></tr>
           <tr><td><kbd>Leertaste</kbd> / <kbd>K</kbd></td><td>Abspielen / Pause</td></tr>
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>5 s zurück / vor</td></tr>
           <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>10 s zurück / vor</td></tr>
@@ -295,6 +303,11 @@ a{color:#7fb6ff}
   </div>
 </div>
 <div id="toast"></div>
+<div id="qrBox" role="dialog" aria-label="QR-Code scannen">
+  <div id="qrWrap"><video id="qrVideo" playsinline muted></video></div>
+  <div id="qrMsg">QR-Code in den Rahmen halten …</div>
+  <button type="button" id="qrClose">Abbrechen</button>
+</div>
 
 <script>
 'use strict';
@@ -650,6 +663,7 @@ document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); const r = parseInput(e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text')); play(r); });
 
 document.addEventListener('keydown', e => {
+  if (QR.on) { if (e.key === 'Escape') qrStop(); return; } // Kamerafenster offen: nur Escape
   if (isField(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key, act = {
     ' ': togglePlay, k: togglePlay,
@@ -1461,6 +1475,68 @@ async function showVersion() {
   $('appVer').textContent = v ? 'Version ' + v : '';
 }
 showVersion();
+// ---------- QR-Code scannen ----------
+// Liest QR-Codes mit der Kamera. Zuerst die eingebaute Erkennung des Browsers (BarcodeDetector),
+// sonst die Datei jsQR.js (wird erst beim ersten Scannen geladen). Das Kamerabild bleibt auf dem Gerät.
+const QR = { on: false, stream: null, det: null, timer: 0, canvas: null };
+async function qrDetector() {
+  if (QR.det) return QR.det;
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+      const bd = new BarcodeDetector({ formats: ['qr_code'] });
+      return QR.det = async src => { const r = await bd.detect(src); return r.length ? r[0].rawValue : null; };
+    }
+  } catch {}
+  if (!window.jsQR) await new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'jsQR.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+  return QR.det = async src => qrRead(src);
+}
+function qrRead(src) { // Bild, Video oder Canvas → Text des QR-Codes (mit jsQR)
+  const w0 = src.videoWidth || src.naturalWidth || src.width, h0 = src.videoHeight || src.naturalHeight || src.height;
+  if (!w0 || !h0) return null;
+  const f = Math.min(1, 720 / Math.max(w0, h0)), w = Math.round(w0 * f), h = Math.round(h0 * f);
+  const c = QR.canvas || (QR.canvas = document.createElement('canvas'));
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0, w, h);
+  const r = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+  return r ? r.data : null;
+}
+async function qrStart() {
+  $('qrMsg').textContent = 'Kamera wird gestartet …'; $('qrBox').classList.add('show'); QR.on = true;
+  try {
+    const [det, stream] = await Promise.all([qrDetector(), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })]);
+    if (!QR.on) { stream.getTracks().forEach(t => t.stop()); return; }
+    QR.stream = stream; const v = $('qrVideo'); v.srcObject = stream; await v.play();
+    $('qrMsg').textContent = 'QR-Code in den Rahmen halten …';
+    const tick = async () => {
+      if (!QR.on) return;
+      let txt = null;
+      try { if (v.readyState >= 2) txt = await det(v); } catch {}
+      if (txt) qrFound(txt); else QR.timer = setTimeout(tick, 150);
+    };
+    tick();
+  } catch (err) {
+    qrStop();
+    toast(err && err.name === 'NotAllowedError' ? 'Kamera nicht erlaubt – in den Browser-Einstellungen freigeben' : 'Kamera konnte nicht gestartet werden');
+  }
+}
+function qrStop() {
+  QR.on = false; clearTimeout(QR.timer);
+  if (QR.stream) QR.stream.getTracks().forEach(t => t.stop());
+  QR.stream = null; $('qrVideo').srcObject = null; $('qrBox').classList.remove('show');
+}
+function qrFound(txt) {
+  qrStop();
+  const r = parseInput(txt);
+  if (r) { if (navigator.vibrate) navigator.vibrate(60); toast('QR-Code erkannt'); play(r); }
+  else toast('Kein YouTube-Link im QR-Code: ' + txt.slice(0, 60));
+}
+$('qrBtn').onclick = qrStart; $('qrClose').onclick = qrStop;
+$('qrBox').addEventListener('click', e => { if (e.target === $('qrBox')) qrStop(); });
+// Knopf nur zeigen, wenn das Gerät eine Kamera hat
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+  navigator.mediaDevices.enumerateDevices().then(d => { if (d.some(x => x.kind === 'videoinput')) $('qrBtn').hidden = false; }).catch(() => {});
+
 const first = parseInput(location.href);
 if (first) play(first);
 if ('launchQueue' in window) launchQueue.setConsumer(p => { if (p.targetURL) { const r = parseInput(p.targetURL); if (r) play(r); } });
