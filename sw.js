@@ -1,5 +1,5 @@
 // Hält die App-Dateien im Speicher: Start ist sofort da, auch wenn der kleine Server aus ist.
-const CACHE = 'player-v43';
+const CACHE = 'player-v44';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-v2-192.png', 'icon-v2-512.png', 'jsQR.js'];
 
 self.addEventListener('install', e => {

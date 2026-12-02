@@ -976,10 +976,13 @@ function ccApply(opt, remember = true) {
   if (!ready) return;
   if (!opt) { player.unloadModule('captions'); cc.cur = 'off'; ccRender(); return; }
   player.loadModule('captions');
-  setTimeout(() => {
-    player.setOption('captions', 'track', opt.track);
-    player.setOption('captions', 'fontSize', cc.pref.size);
-  }, 300);
+  // am Handy braucht das Modul manchmal länger -> etwas später noch einmal setzen
+  // (nachprüfen geht nicht: YouTube meldet die gewählte Spur oft veraltet zurück)
+  const want = opt.id;
+  [300, 1500].forEach(ms => setTimeout(() => {
+    if (cc.cur !== want) return;
+    try { player.setOption('captions', 'track', opt.track); player.setOption('captions', 'fontSize', cc.pref.size); } catch {}
+  }, ms));
   cc.cur = opt.id;
   if (remember) { cc.pref.lang = opt.lang; ccSave(); }
   ccRender();
@@ -998,7 +1001,7 @@ function ccRender() {
   const box = $('ccLangs'); box.innerHTML = '';
   const o = ccOptions();
   box.appendChild(ccBtn('Aus', cc.cur === 'off', () => ccApply(null)));
-  if (!cc.info) { box.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: cc.forV ? 'Sprachen werden geladen …' : '' })); }
+  if (!cc.info) { box.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: !cc.forV ? '' : cc.wait ? 'Sprachen erscheinen, sobald das Video läuft' : 'Sprachen werden geladen …' })); }
   else if (!o.length) { box.appendChild(Object.assign(document.createElement('span'), { className: 'lbl', textContent: 'Keine Untertitel vorhanden' })); }
   else {
     // Schnellknöpfe: deine Sprache, Originalsprache, Englisch
@@ -1037,22 +1040,31 @@ $('ccMore').onchange = () => {
   ccApply(opt); $('ccMore').value = '';
 };
 $('ccAuto').onchange = () => { cc.pref.auto = $('ccAuto').checked; ccSave(); if (cc.pref.auto && cc.cur === 'off') { const b = ccBest(cc.pref.lang); if (b) ccApply(b, false); } };
+// ohne Hilfsprogramm: Liste vom Player selbst (unvollständiger).
+// Der Player rückt sie erst heraus, wenn das Video läuft – am Handy startet es aber erst nach dem Antippen.
+async function ccFromPlayer(v) {
+  cc.busy = true;
+  try {
+    player.loadModule('captions'); await new Promise(r => setTimeout(r, 1500));
+    const tl = player.getOption('captions', 'tracklist') || [];
+    const played = player.getCurrentTime() > 4; // läuft schon eine Weile -> leere Liste heißt wirklich „keine“
+    if (cc.forV === v && (tl.length || played)) {
+      cc.info = { subs: tl.filter(t => t.kind !== 'asr').map(t => ({ code: t.languageCode, name: t.displayName })), autoOrig: (tl.find(t => t.kind === 'asr') || {}).languageCode || null, audio: [] };
+      cc.wait = false;
+    } else if (cc.forV === v) cc.wait = true; // später noch einmal fragen
+  } catch { cc.wait = true; }
+  cc.busy = false;
+  if (cc.forV === v) ccRender();
+}
 async function ccLoad(v) {
-  cc.forV = v; cc.info = null; cc.applied = false; ccRender();
-  try { const i = await api('info?v=' + v); if (cc.forV === v) cc.info = i; }
-  catch {
-    // ohne Hilfsprogramm: Liste vom Player selbst (unvollständiger)
-    try {
-      player.loadModule('captions'); await new Promise(r => setTimeout(r, 1500));
-      const tl = player.getOption('captions', 'tracklist') || [];
-      if (cc.forV === v) cc.info = { subs: tl.filter(t => t.kind !== 'asr').map(t => ({ code: t.languageCode, name: t.displayName })), autoOrig: (tl.find(t => t.kind === 'asr') || {}).languageCode || null, audio: [] };
-    } catch {}
-  }
-  ccRender();
+  cc.forV = v; cc.info = null; cc.applied = false; cc.wait = false; ccRender();
+  try { const i = await api('info?v=' + v); if (cc.forV === v) cc.info = i; ccRender(); }
+  catch { await ccFromPlayer(v); }
 }
 setInterval(() => {
   if (!ready || !S.v) return;
   if (cc.forV !== S.v) { ccLoad(S.v); return; }
+  if (!cc.info && cc.wait && !cc.busy && player.getPlayerState() === 1) { ccFromPlayer(S.v); return; }
   if (!cc.applied && cc.info && player.getPlayerState() === 1) {
     cc.applied = true;
     if (cc.pref.auto) { const b = ccBest(cc.pref.lang); ccApply(b, false); }
