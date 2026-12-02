@@ -19,7 +19,7 @@ python3 -m venv --help >/dev/null 2>&1 || sudo apt-get install -y -qq python3-ve
 
 mkdir -p "$DIR"
 echo "-- Dateien laden"
-for f in helfer.py index.html sw.js manifest.json icon-192.png icon-512.png; do
+for f in helfer.py index.html sw.js manifest.json icon-192.png icon-512.png icon-v2-192.png icon-v2-512.png; do
   curl -fsSL "$REPO/$f" -o "$DIR/$f"
 done
 

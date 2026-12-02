@@ -408,7 +408,7 @@ class Handler(SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if not u.path.startswith("/api/"):
             # Nur die App-Dateien ausliefern, sonst nichts aus dem Ordner
-            if u.path not in ("/", "/index.html", "/sw.js", "/manifest.json", "/icon-192.png", "/icon-512.png"):
+            if u.path not in ("/", "/index.html", "/sw.js", "/manifest.json", "/icon-192.png", "/icon-512.png", "/icon-v2-192.png", "/icon-v2-512.png"):
                 self.send_error(404)
                 return
             if u.path == "/manifest.json":
@@ -578,7 +578,7 @@ def open_download(job_id):
 
 
 RAW = "https://raw.githubusercontent.com/walterhansi/video-player/main/"
-APP_FILES = ["helfer.py", "index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png"]
+APP_FILES = ["helfer.py", "index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-v2-192.png", "icon-v2-512.png"]  # neue Symbol-Namen: zwingt Browser, das Symbol neu zu holen; alte bleiben für ältere Hilfsprogramme
 _restart = False
 
 
