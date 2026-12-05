@@ -136,7 +136,7 @@ a{color:#7fb6ff}
     <div>
       <div id="stage"><div id="player"></div><div id="shield"></div><div id="empty">Link oben einfügen oder Suchbegriff eintippen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
-      <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button><button type="button" id="ctlMic" title="Sprachsteuerung an/aus (Taste V): „Start“ oder „Stopp“ sagen">🎤</button></div>
+      <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button><button type="button" id="ctlMic" title="Sprachsteuerung an/aus (Taste V): „Jetzt Start“ oder „Jetzt Stopp“ sagen">🎤</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
 
       <div class="box fold" data-fold="sec">
@@ -266,7 +266,7 @@ a{color:#7fb6ff}
       <div id="tab-help" class="help" style="display:none">
         <table>
           <tr><td>📷</td><td>QR-Code mit der Kamera scannen (YouTube-Link, z. B. von einer Übungskarte)</td></tr>
-          <tr><td>🎤 / <kbd>V</kbd></td><td>Sprachsteuerung an / aus: „Start“ sagen = abspielen, „Stopp“ sagen = anhalten. Das Wort einzeln und deutlich sagen. Die Erkennung läuft nur auf dem Gerät (ohne Internet); beim ersten Einschalten wird einmal das Sprachmodell geladen (46 MB).</td></tr>
+          <tr><td>🎤 / <kbd>V</kbd></td><td>Sprachsteuerung an / aus: „Jetzt Start“ sagen = abspielen, „Jetzt Stopp“ sagen = anhalten. Nur diese beiden Befehle zählen, nicht mitten in einem Satz. Die Erkennung läuft nur auf dem Gerät (ohne Internet); beim ersten Einschalten wird einmal das Sprachmodell geladen (46 MB).</td></tr>
           <tr><td><kbd>Leertaste</kbd> / <kbd>K</kbd></td><td>Abspielen / Pause</td></tr>
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>5 s zurück / vor</td></tr>
           <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>10 s zurück / vor</td></tr>
@@ -1494,13 +1494,14 @@ async function showVersion() {
   $('appVer').textContent = v ? 'Version ' + v : '';
 }
 showVersion();
-// ---------- Sprachsteuerung: „Start“ / „Stopp“ ----------
+// ---------- Sprachsteuerung: „Jetzt Start“ / „Jetzt Stopp“ ----------
 // Erkennung mit Vosk direkt im Browser (kein Google-Dienst, geht deshalb auch in Brave und offline).
 // Das Modell wird beim ersten Einschalten geladen und danach im Browser-Speicher (IndexedDB) behalten.
-// Nur ein einzeln gesprochenes Befehlswort zählt; die übrigen Wörter der Liste fangen ähnliche Wörter
-// und Sätze ab (z. B. „Startposition“, „Stadt“, „Pause“), damit sie nichts auslösen.
-const VOICE_PLAY = ['start', 'starte', 'starten'], VOICE_STOP = ['stopp'];
-const VOICE_FILL = ('und die der das den dem des ein eine einen ist sind war ich du er sie es wir ihr jetzt dann noch mal nicht auch mit auf aus bei nach von vor zu zum zur hier da so ja nein gut gleich schon ' +
+// Es zählt nur genau „jetzt start“ bzw. „jetzt stopp“ (auch mit kurzer Pause nach „jetzt“); die übrigen
+// Wörter der Liste fangen ähnliche Wörter und Sätze ab (z. B. „Und jetzt starten wir“, „Startposition“,
+// „Jetzt Pause“), damit sie nichts auslösen.
+const VOICE_PLAY = 'start', VOICE_STOP = 'stopp';
+const VOICE_FILL = ('jetzt starte starten stoppen stoppt und die der das den dem des ein eine einen ist sind war ich du er sie es wir ihr dann noch mal nicht auch mit auf aus bei nach von vor zu zum zur hier da so ja nein gut gleich schon ' +
   'eins zwei drei vier sechs sieben acht neun zehn weiter pause halt halte los geht machen mach weg rein raus hoch runter oben unten links rechts arme beine knie kopf bauch position video wiederholung ' +
   'stadt statt staat stab starb stark stand stange stopf stoff stock stopper stoppuhr shop shoppen top topp hopp toll stuhl stern stimme stimmt still stunde tasten ' +
   'atmen einatmen ausatmen strecke strecken halten langsam schnell locker fertig super prima okay danke bitte').split(' ');
@@ -1508,7 +1509,7 @@ const VOICE = { want: store.get('voice', false), model: null, loading: null, str
 function voiceUi() {
   const b = $('ctlMic'), live = !!VOICE.stream;
   b.classList.toggle('on', VOICE.want && live); b.classList.toggle('wait', VOICE.want && !live);
-  b.title = VOICE.want ? (live ? 'Sprachsteuerung an – „Start“ oder „Stopp“ sagen (Klick/Taste V = aus)' : 'Sprachsteuerung startet …') : 'Sprachsteuerung an/aus (Taste V): „Start“ oder „Stopp“ sagen';
+  b.title = VOICE.want ? (live ? 'Sprachsteuerung an – „Jetzt Start“ oder „Jetzt Stopp“ sagen (Klick/Taste V = aus)' : 'Sprachsteuerung startet …') : 'Sprachsteuerung an/aus (Taste V): „Jetzt Start“ oder „Jetzt Stopp“ sagen';
 }
 function voiceModel() {
   if (VOICE.model) return Promise.resolve(VOICE.model);
@@ -1529,7 +1530,7 @@ async function voiceStart() {
     stream = s;
     if (!VOICE.want || document.hidden || VOICE.stream) { stream.getTracks().forEach(t => t.stop()); return; }
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const rec = new model.KaldiRecognizer(ctx.sampleRate, JSON.stringify([...VOICE_PLAY, ...VOICE_STOP, ...VOICE_FILL, '[unk]']));
+    const rec = new model.KaldiRecognizer(ctx.sampleRate, JSON.stringify([VOICE_PLAY, VOICE_STOP, ...VOICE_FILL, '[unk]']));
     rec.setWords(true);
     rec.on('result', m => voiceHeard(m && m.result));
     const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1);
@@ -1539,7 +1540,7 @@ async function voiceStart() {
     stream.getAudioTracks()[0].addEventListener('ended', () => { voiceRelease(); voiceUi(); });
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     voiceUi();
-    toast('🎤 Sprachsteuerung an – „Start“ oder „Stopp“ sagen');
+    toast('🎤 Sprachsteuerung an – „Jetzt Start“ oder „Jetzt Stopp“ sagen');
   } catch (err) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     VOICE.want = false; store.set('voice', false); voiceUi();
@@ -1559,15 +1560,20 @@ function voiceToggle() {
   if (VOICE.want) voiceStart(); else { voiceRelease(); voiceUi(); toast('🎤 Sprachsteuerung aus'); }
 }
 function voiceHeard(r) {
-  const w = r && r.result;
-  if (!w || w.length !== 1 || w[0].conf < 0.75) return; // nur ein einzeln und deutlich gesprochenes Wort
-  const word = w[0].word, isPlay = VOICE_PLAY.includes(word), isStop = VOICE_STOP.includes(word);
+  const w = (r && r.result) || [], words = w.map(x => x.word).join(' ');
+  const prevJetzt = Date.now() - (VOICE.jetztAt || 0) < 2500; // „jetzt“ kam eben als eigenes Stück (kleine Pause davor)
+  VOICE.jetztAt = words === 'jetzt' && w[0].conf >= 0.75 ? Date.now() : 0;
+  let word = null;
+  if (w.length === 2 && w[0].word === 'jetzt' && w[0].conf >= 0.75 && w[1].conf >= 0.6) word = w[1].word;
+  else if (w.length === 1 && prevJetzt && w[0].conf >= 0.6) word = w[0].word;
+  const isPlay = word === VOICE_PLAY, isStop = word === VOICE_STOP;
   if (!isPlay && !isStop) return;
+  VOICE.jetztAt = 0;
   const b = $('ctlMic'); b.classList.add('heard'); setTimeout(() => b.classList.remove('heard'), 500);
   if (navigator.vibrate) navigator.vibrate(40);
-  if (!ready) { toast('🎤 „' + word + '“ – es ist noch kein Video geladen'); return; }
-  if (isPlay) { player.playVideo(); toast('🎤 Start'); }
-  else { player.pauseVideo(); toast('🎤 Stopp'); }
+  if (!ready) { toast('🎤 „Jetzt ' + word + '“ – es ist noch kein Video geladen'); return; }
+  if (isPlay) { player.playVideo(); toast('🎤 Jetzt Start'); }
+  else { player.pauseVideo(); toast('🎤 Jetzt Stopp'); }
 }
 $('ctlMic').onclick = voiceToggle;
 // Im Hintergrund (andere App, Bildschirm aus) das Mikrofon freigeben, beim Zurückkommen wieder einschalten

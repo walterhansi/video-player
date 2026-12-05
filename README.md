@@ -83,8 +83,9 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 ## 🎤 Sprachsteuerung
 
 - Knopf **🎤** unter dem Video (neben ⏪ ⏯ ⏩) oder Taste **V** schaltet sie an und aus. Ist sie an, ist der Knopf rot mit einem blinkenden Punkt.
-- **„Start“** sagen = abspielen, **„Stopp“** sagen = anhalten („Starte“/„Starten“ gehen auch). Das Wort einzeln sagen –
-  in einem Satz („… die Startposition …“, „Pause“, „Stadt“) zählt es absichtlich nicht, damit der Ton des Videos nichts auslöst.
+- **„Jetzt Start“** sagen = abspielen, **„Jetzt Stopp“** sagen = anhalten (eine kurze Pause nach „Jetzt“ ist ok).
+  Nur genau diese zwei Befehle zählen: „Start“ oder „Stopp“ allein, „Jetzt Pause“, „Und jetzt starten wir“ oder „Startposition“
+  lösen absichtlich nichts aus, damit der Ton des Videos das Video nicht steuert.
 - Beim ersten Einschalten fragt der Browser nach dem **Mikrofon** → *Zulassen*. Der Schalter bleibt pro Gerät gespeichert.
 - Erkennung mit **Vosk** direkt im Browser (`sprache/vosk.js` = vosk-browser 0.0.8, Apache-2.0; `sprache/modell-de-0.15.tar.gz` =
   vosk-model-small-de-0.15 von Alpha Cephei, Apache-2.0). Kein Google-Dienst, deshalb geht es auch in Brave und ohne Internet.
