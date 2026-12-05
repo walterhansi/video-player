@@ -99,6 +99,12 @@ details summary{cursor:pointer;color:var(--dim);font-size:13px;margin-bottom:6px
 .item .x{background:none;border:0;color:var(--dim);padding:4px 6px}
 .item .x:hover{color:var(--text)}
 .none{color:var(--dim);font-size:13px;padding:6px 2px}
+#ctlMic{position:relative}
+#ctlMic.wait{opacity:.6;animation:micWait 1s ease-in-out infinite alternate}
+#ctlMic.on::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#fff;animation:micDot 1.6s ease-in-out infinite}
+#ctlMic.heard{box-shadow:0 0 0 3px rgba(255,255,255,.5)}
+@keyframes micWait{to{opacity:1}}
+@keyframes micDot{50%{opacity:.25}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a2a33;border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
 #qrBox{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
@@ -130,7 +136,7 @@ a{color:#7fb6ff}
     <div>
       <div id="stage"><div id="player"></div><div id="shield"></div><div id="empty">Link oben einfügen oder Suchbegriff eintippen – oder irgendwo auf der Seite <kbd>Strg</kbd>+<kbd>V</kbd> drücken.</div></div>
       <div class="title" id="title"></div>
-      <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button></div>
+      <div class="ctl" id="ctl"><button type="button" id="ctlBack" title="10 s zurück (Taste J)">⏪ 10 s</button><button type="button" id="ctlPlay" title="Abspielen / Pause (Leertaste)">⏯</button><button type="button" id="ctlFwd" title="10 s vor (Taste L)">10 s ⏩</button><button type="button" id="ctlMic" title="Sprachsteuerung an/aus (Taste V): „Start“ oder „Stopp“ sagen">🎤</button></div>
       <div class="meta" id="meta"><button type="button" id="metaChan" title="Weitere Videos dieses Kanals" style="display:none"></button><button type="button" id="metaPl" title="Inhalt der Playlist anzeigen" style="display:none"></button></div>
 
       <div class="box fold" data-fold="sec">
@@ -260,6 +266,7 @@ a{color:#7fb6ff}
       <div id="tab-help" class="help" style="display:none">
         <table>
           <tr><td>📷</td><td>QR-Code mit der Kamera scannen (YouTube-Link, z. B. von einer Übungskarte)</td></tr>
+          <tr><td>🎤 / <kbd>V</kbd></td><td>Sprachsteuerung an / aus: „Start“ sagen = abspielen, „Stopp“ sagen = anhalten. Das Wort einzeln und deutlich sagen. Die Erkennung läuft nur auf dem Gerät (ohne Internet); beim ersten Einschalten wird einmal das Sprachmodell geladen (46 MB).</td></tr>
           <tr><td><kbd>Leertaste</kbd> / <kbd>K</kbd></td><td>Abspielen / Pause</td></tr>
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>5 s zurück / vor</td></tr>
           <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>10 s zurück / vor</td></tr>
@@ -673,7 +680,7 @@ document.addEventListener('keydown', e => {
     '+': () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(S.speed) + 1)]),
     s: setStartNow, e: setEndNow, a: playSection, r: toggleLoop, f: toggleFs, t: toggleTheater,
     m: () => { if (dub.lang) { $('dub').muted = !$('dub').muted; toast($('dub').muted ? 'Ton aus' : 'Ton an'); } else if (ready) player.isMuted() ? player.unMute() : player.mute(); },
-    n: () => ready && player.nextVideo(), p: () => ready && player.previousVideo(), z: () => sbUndo(), c: () => ccToggle()
+    n: () => ready && player.nextVideo(), p: () => ready && player.previousVideo(), z: () => sbUndo(), c: () => ccToggle(), v: () => voiceToggle()
   }[k.length === 1 ? k.toLowerCase() : k];
   if (act) { e.preventDefault(); act(); return; }
   if (/^[0-9]$/.test(k) && ready) { e.preventDefault(); player.seekTo(player.getDuration() * (+k) / 10, true); }
@@ -1487,6 +1494,89 @@ async function showVersion() {
   $('appVer').textContent = v ? 'Version ' + v : '';
 }
 showVersion();
+// ---------- Sprachsteuerung: „Start“ / „Stopp“ ----------
+// Erkennung mit Vosk direkt im Browser (kein Google-Dienst, geht deshalb auch in Brave und offline).
+// Das Modell wird beim ersten Einschalten geladen und danach im Browser-Speicher (IndexedDB) behalten.
+// Nur ein einzeln gesprochenes Befehlswort zählt; die übrigen Wörter der Liste fangen ähnliche Wörter
+// und Sätze ab (z. B. „Startposition“, „Stadt“, „Pause“), damit sie nichts auslösen.
+const VOICE_PLAY = ['start', 'starte', 'starten'], VOICE_STOP = ['stopp'];
+const VOICE_FILL = ('und die der das den dem des ein eine einen ist sind war ich du er sie es wir ihr jetzt dann noch mal nicht auch mit auf aus bei nach von vor zu zum zur hier da so ja nein gut gleich schon ' +
+  'eins zwei drei vier sechs sieben acht neun zehn weiter pause halt halte los geht machen mach weg rein raus hoch runter oben unten links rechts arme beine knie kopf bauch position video wiederholung ' +
+  'stadt statt staat stab starb stark stand stange stopf stoff stock stopper stoppuhr shop shoppen top topp hopp toll stuhl stern stimme stimmt still stunde tasten ' +
+  'atmen einatmen ausatmen strecke strecken halten langsam schnell locker fertig super prima okay danke bitte').split(' ');
+const VOICE = { want: store.get('voice', false), model: null, loading: null, stream: null, ctx: null, rec: null };
+function voiceUi() {
+  const b = $('ctlMic'), live = !!VOICE.stream;
+  b.classList.toggle('on', VOICE.want && live); b.classList.toggle('wait', VOICE.want && !live);
+  b.title = VOICE.want ? (live ? 'Sprachsteuerung an – „Start“ oder „Stopp“ sagen (Klick/Taste V = aus)' : 'Sprachsteuerung startet …') : 'Sprachsteuerung an/aus (Taste V): „Start“ oder „Stopp“ sagen';
+}
+function voiceModel() {
+  if (VOICE.model) return Promise.resolve(VOICE.model);
+  return VOICE.loading || (VOICE.loading = (async () => {
+    if (!window.Vosk) await new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'sprache/vosk.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+    const t = setTimeout(() => { if (VOICE.want) toast('Sprachmodell wird geladen (nur beim ersten Mal, 46 MB) …'); }, 1500);
+    try { return VOICE.model = await Vosk.createModel(new URL('sprache/modell-de-0.15.tar.gz', location.href).href, -1); }
+    finally { clearTimeout(t); }
+  })().catch(err => { VOICE.loading = null; throw err; }));
+}
+async function voiceStart() {
+  if (VOICE.stream || !VOICE.want || document.hidden) return;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.WebAssembly) { toast('Sprachsteuerung geht in diesem Browser nicht'); VOICE.want = false; store.set('voice', false); voiceUi(); return; }
+  voiceUi();
+  let stream;
+  try {
+    const [model, s] = await Promise.all([voiceModel(), navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })]);
+    stream = s;
+    if (!VOICE.want || document.hidden || VOICE.stream) { stream.getTracks().forEach(t => t.stop()); return; }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const rec = new model.KaldiRecognizer(ctx.sampleRate, JSON.stringify([...VOICE_PLAY, ...VOICE_STOP, ...VOICE_FILL, '[unk]']));
+    rec.setWords(true);
+    rec.on('result', m => voiceHeard(m && m.result));
+    const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => { try { rec.acceptWaveform(e.inputBuffer); } catch {} };
+    src.connect(node); node.connect(ctx.destination);
+    Object.assign(VOICE, { stream, ctx, rec, node });
+    stream.getAudioTracks()[0].addEventListener('ended', () => { voiceRelease(); voiceUi(); });
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    voiceUi();
+    toast('🎤 Sprachsteuerung an – „Start“ oder „Stopp“ sagen');
+  } catch (err) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    VOICE.want = false; store.set('voice', false); voiceUi();
+    const n = err && err.name;
+    toast(n === 'NotAllowedError' ? 'Mikrofon nicht erlaubt – in den Browser-Einstellungen freigeben' : n === 'NotFoundError' ? 'Kein Mikrofon gefunden' : n ? 'Mikrofon konnte nicht gestartet werden' : 'Sprachmodell konnte nicht geladen werden');
+  }
+}
+function voiceRelease() { // Mikrofon freigeben (das Modell bleibt geladen, damit es beim nächsten Mal sofort geht)
+  if (VOICE.node) VOICE.node.onaudioprocess = null;
+  if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
+  if (VOICE.ctx) VOICE.ctx.close().catch(() => {});
+  if (VOICE.rec) try { VOICE.rec.remove(); } catch {}
+  Object.assign(VOICE, { stream: null, ctx: null, rec: null, node: null });
+}
+function voiceToggle() {
+  VOICE.want = !VOICE.want; store.set('voice', VOICE.want);
+  if (VOICE.want) voiceStart(); else { voiceRelease(); voiceUi(); toast('🎤 Sprachsteuerung aus'); }
+}
+function voiceHeard(r) {
+  const w = r && r.result;
+  if (!w || w.length !== 1 || w[0].conf < 0.75) return; // nur ein einzeln und deutlich gesprochenes Wort
+  const word = w[0].word, isPlay = VOICE_PLAY.includes(word), isStop = VOICE_STOP.includes(word);
+  if (!isPlay && !isStop) return;
+  const b = $('ctlMic'); b.classList.add('heard'); setTimeout(() => b.classList.remove('heard'), 500);
+  if (navigator.vibrate) navigator.vibrate(40);
+  if (!ready) { toast('🎤 „' + word + '“ – es ist noch kein Video geladen'); return; }
+  if (isPlay) { player.playVideo(); toast('🎤 Start'); }
+  else { player.pauseVideo(); toast('🎤 Stopp'); }
+}
+$('ctlMic').onclick = voiceToggle;
+// Im Hintergrund (andere App, Bildschirm aus) das Mikrofon freigeben, beim Zurückkommen wieder einschalten
+document.addEventListener('visibilitychange', () => { if (document.hidden) { voiceRelease(); voiceUi(); } else if (VOICE.want) voiceStart(); });
+// Manche Browser lassen den Ton erst nach einer Berührung zu: dann beim ersten Tippen/Tastendruck starten
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (VOICE.ctx && VOICE.ctx.state !== 'running') VOICE.ctx.resume().catch(() => {}); }, true));
+voiceUi();
+if (VOICE.want) voiceStart();
+
 // ---------- QR-Code scannen ----------
 // Liest QR-Codes mit der Kamera. Zuerst die eingebaute Erkennung des Browsers (BarcodeDetector),
 // sonst die Datei jsQR.js (wird erst beim ersten Scannen geladen). Das Kamerabild bleibt auf dem Gerät.

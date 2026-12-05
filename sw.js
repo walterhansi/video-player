@@ -1,5 +1,5 @@
 // Hält die App-Dateien im Speicher: Start ist sofort da, auch wenn der kleine Server aus ist.
-const CACHE = 'player-v44';
+const CACHE = 'player-v45';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-v2-192.png', 'icon-v2-512.png', 'jsQR.js'];
 
 self.addEventListener('install', e => {
@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.pathname.endsWith('.tar.gz')) return; // Sprachmodell (46 MB): behält die Spracherkennung selbst im Browser-Speicher
   // Die App-Beschreibung (manifest) immer frisch holen – nur offline aus dem Speicher
   if (url.pathname.endsWith('/manifest.json')) {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('manifest.json', copy)); return res; }).catch(() => caches.match('manifest.json')));

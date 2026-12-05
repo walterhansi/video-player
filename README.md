@@ -80,6 +80,17 @@ Abspielen, Merkliste und Verlauf gehen auch ohne.
 - Erkennung zuerst mit der eingebauten Funktion des Browsers, sonst mit `jsQR.js` (jsQR 1.4.0, Apache-2.0). Das Kamerabild bleibt auf dem Gerät.
 - Beim ersten Mal fragt der Browser, ob die App die Kamera benutzen darf.
 
+## 🎤 Sprachsteuerung
+
+- Knopf **🎤** unter dem Video (neben ⏪ ⏯ ⏩) oder Taste **V** schaltet sie an und aus. Ist sie an, ist der Knopf rot mit einem blinkenden Punkt.
+- **„Start“** sagen = abspielen, **„Stopp“** sagen = anhalten („Starte“/„Starten“ gehen auch). Das Wort einzeln sagen –
+  in einem Satz („… die Startposition …“, „Pause“, „Stadt“) zählt es absichtlich nicht, damit der Ton des Videos nichts auslöst.
+- Beim ersten Einschalten fragt der Browser nach dem **Mikrofon** → *Zulassen*. Der Schalter bleibt pro Gerät gespeichert.
+- Erkennung mit **Vosk** direkt im Browser (`sprache/vosk.js` = vosk-browser 0.0.8, Apache-2.0; `sprache/modell-de-0.15.tar.gz` =
+  vosk-model-small-de-0.15 von Alpha Cephei, Apache-2.0). Kein Google-Dienst, deshalb geht es auch in Brave und ohne Internet.
+  Das Modell (46 MB) wird einmal geladen und dann im Browser-Speicher behalten. Die Tonaufnahme bleibt auf dem Gerät.
+- Wechselt man in eine andere App oder geht der Bildschirm aus, wird das Mikrofon freigegeben; beim Zurückkommen hört es wieder zu.
+
 ## Suche und Abos
 
 - **Suche**: Suchbegriff einfach ins obere Feld tippen (dasselbe Feld wie für Links), Enter oder **🔍 Suchen**.

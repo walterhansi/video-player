@@ -408,7 +408,7 @@ class Handler(SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if not u.path.startswith("/api/"):
             # Nur die App-Dateien ausliefern, sonst nichts aus dem Ordner
-            if u.path not in ("/", "/index.html", "/sw.js", "/manifest.json", "/icon-192.png", "/icon-512.png", "/icon-v2-192.png", "/icon-v2-512.png"):
+            if u.path not in ("/", "/index.html", "/sw.js", "/manifest.json", "/icon-192.png", "/icon-512.png", "/icon-v2-192.png", "/icon-v2-512.png", "/jsQR.js", "/sprache/vosk.js", "/sprache/modell-de-0.15.tar.gz"):
                 self.send_error(404)
                 return
             if u.path == "/manifest.json":
