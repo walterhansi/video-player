@@ -773,19 +773,23 @@ function lenUi() {
   if (document.activeElement !== $('lenMin')) $('lenMin').value = lenMin;
 }
 const relist = () => Object.entries(lastLists).forEach(([id, [arr, fn]]) => videoList($(id), arr, fn));
-document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.onclick = () => { lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi(); relist(); });
+// Suche mit geändertem Längenfilter wiederholen (die Suche selbst sucht dann gezielt weiter)
+let lenTimer = 0;
+const searchShown = () => lastSearch && $('panelHead').style.display === 'none';
+const reSearch = (ms = 0) => { clearTimeout(lenTimer); if (searchShown()) lenTimer = setTimeout(() => runSearch(lastSearch), ms); };
+document.querySelectorAll('#lenFilter [data-len]').forEach(b => b.onclick = () => { lenMode = b.dataset.len; store.set('lenMode', lenMode); lenUi(); relist(); reSearch(); });
 $('lenMin').addEventListener('input', () => { // Minuten-Grenze: wirkt sofort beim Tippen
   const n = parseInt($('lenMin').value, 10);
   if (!(n >= 1)) return;
   lenMin = n; store.set('lenMin', lenMin);
-  if (lenMode !== 'all') relist();
+  if (lenMode !== 'all') { relist(); reSearch(900); }
 });
 $('lenMin').addEventListener('blur', () => { $('lenMin').value = lenMin; }); // Ungültiges (leer, 0, Buchstaben) zurück auf den gültigen Wert
 $('lenMin').addEventListener('keydown', e => { if (e.key === 'Enter') $('lenMin').blur(); });
 document.querySelectorAll('#lenFilter [data-when]').forEach(b => b.onclick = () => {
   dateMode = b.dataset.when; store.set('dateMode', dateMode); lenUi();
   relist();
-  if (lastSearch && $('panelHead').style.display === 'none') runSearch(lastSearch); // Suche mit neuem Zeitraum wiederholen
+  reSearch(); // Suche mit neuem Zeitraum wiederholen
 });
 lenUi();
 function videoList(box, all, subFn) {
@@ -813,10 +817,11 @@ async function runSearch(q) {
   openResults();
   $('panelHead').style.display = 'none';
   const h = $('searchHead'); h.innerHTML = '<span></span>'; h.firstChild.textContent = '🔍 „' + q + '“'; h.style.display = '';
-  $('searchRes').innerHTML = '<div class="none">Sucht …</div>';
+  const len = lenMode === 'long' ? '&min=' + lenMin * 60 : lenMode === 'short' ? '&max=' + lenMin * 60 : '';
+  $('searchRes').innerHTML = '<div class="none">' + (len ? 'Sucht Videos ' + (lenMode === 'long' ? 'über ' : 'bis ') + lenMin + ' Min … (kann ein paar Sekunden dauern)' : 'Sucht …') + '</div>';
   showResults();
   try {
-    const res = await api('search?q=' + encodeURIComponent(q) + (dateMode !== 'all' ? '&when=' + dateMode : ''));
+    const res = await api('search?q=' + encodeURIComponent(q) + (dateMode !== 'all' ? '&when=' + dateMode : '') + len);
     if (no !== searchNo) return; // inzwischen neu gesucht
     if (dateMode !== 'all') res.forEach(it => it.fromSearch = true);
     videoList($('searchRes'), res, it => [it.channel, it.dur ? fmt(it.dur) : '', fmtViews(it.views)].filter(Boolean).join(' · '));

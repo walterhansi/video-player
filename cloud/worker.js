@@ -33,7 +33,7 @@ export default {
       let data;
       switch (url.pathname) {
         case '/api/ping': return json({ ok: true, cloud: true });
-        case '/api/search': data = q('q') ? await search(q('q'), q('when')) : []; break;
+        case '/api/search': data = q('q') ? await search(q('q'), q('when'), parseInt(q('min'), 10) || 0, parseInt(q('max'), 10) || 0) : []; break;
         case '/api/channel': data = await resolveChannel(q('url')); break;
         case '/api/feed': data = await feed(q('ids').split(',').filter(Boolean)); break;
         case '/api/chanvideos': data = await channelVideos(q('id').slice(0, 24)); break;
@@ -119,9 +119,36 @@ function continuation(root) {
 }
 
 // ---------- Funktionen ----------
-async function search(query, when) {
-  const d = await yti('search', { query, ...(WHEN[when] ? { params: WHEN[when] } : {}) });
-  return collectVideos(d, 25);
+// Suchfilter wie in der YouTube-Suche: nur Videos, Upload-Datum, Dauer (1 = unter 4 Min, 2 = ueber 20 Min)
+const WHEN_NO = { day: 2, week: 3, month: 4, year: 5 };
+function searchParams(when, dur) {
+  const f = [0x10, 1, ...(WHEN_NO[when] ? [0x08, WHEN_NO[when]] : []), ...(dur ? [0x18, dur] : [])];
+  return btoa(String.fromCharCode(0x12, f.length, ...f));
+}
+// Ohne Laengenfilter die ersten 25 Treffer. Mit Filter (min/max in Sekunden) Seite fuer Seite weitersuchen,
+// bis genug passende Videos gefunden sind.
+async function search(query, when, min = 0, max = 0) {
+  if (!min && !max) {
+    const d = await yti('search', { query, ...(WHEN[when] ? { params: WHEN[when] } : {}) });
+    return collectVideos(d, 25);
+  }
+  const WANT = 25, MAX_PAGES = 12;
+  const dur = min >= 20 * 60 ? 2 : (max && max <= 3 * 60 ? 1 : 0);
+  let d = await yti('search', { query, params: searchParams(when, dur) });
+  const out = [], seen = new Set();
+  for (let page = 1; ; page++) {
+    for (const v of collectVideos(d, 1000)) {
+      if (seen.has(v.v)) continue; seen.add(v.v);
+      if (v.dur == null || (min && v.dur <= min) || (max && v.dur > max)) continue;
+      out.push(v);
+    }
+    // "Weiter" am Ende der Trefferliste (nicht die der Themen-Chips oben, die den Filter verlieren)
+    let tok = null;
+    walk(d, o => { const c = o.continuationItemRenderer; if (c) { walk(c, x => { if (x.continuationCommand && x.continuationCommand.token) { tok = x.continuationCommand.token; return false; } }); return false; } });
+    if (out.length >= WANT || !tok || page >= MAX_PAGES) break;
+    d = await yti('search', { continuation: tok });
+  }
+  return out.slice(0, WANT);
 }
 
 async function resolveChannel(text) {

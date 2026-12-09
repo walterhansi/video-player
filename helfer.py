@@ -6,6 +6,8 @@ Liefert die App-Dateien aus (http://localhost:8777) und beantwortet:
   /api/feed?ids=a,b,c      neueste Videos der eingetragenen Kanaele
 Laeuft unsichtbar (pythonw) und startet mit Windows.
 """
+import base64
+import itertools
 import json
 import os
 import sys
@@ -40,19 +42,43 @@ def cached(key, ttl, fn):
 WHEN_SP = {"day": "EgIIAg%3D%3D", "week": "EgIIAw%3D%3D", "month": "EgIIBA%3D%3D", "year": "EgIIBQ%3D%3D"}
 
 
-def search(q, when=""):
-    with yt_dlp.YoutubeDL(dict(YDL_OPTS, playlistend=25)) as ydl:
-        if when in WHEN_SP:
+WHEN_NO = {"day": 2, "week": 3, "month": 4, "year": 5}
+SEARCH_WANT, SEARCH_SCAN = 25, 300  # mit Laengenfilter: so viele passende suchen, hoechstens so viele ansehen
+
+
+def search_sp(when, dur):
+    """Suchfilter wie in der YouTube-Suche: nur Videos, Upload-Datum, Dauer (1 = unter 4 Min, 2 = ueber 20 Min)."""
+    f = bytes([0x10, 1]) + (bytes([0x08, WHEN_NO[when]]) if when in WHEN_NO else b"") + (bytes([0x18, dur]) if dur else b"")
+    return base64.b64encode(bytes([0x12, len(f)]) + f).decode()
+
+
+def search(q, when="", min_s=0, max_s=0):
+    """Ohne Laengenfilter die ersten 25 Treffer. Mit Filter (min_s/max_s in Sekunden) Seite fuer Seite
+    weitersuchen, bis genug passende Videos gefunden sind."""
+    filt = bool(min_s or max_s)
+    with yt_dlp.YoutubeDL(dict(YDL_OPTS, playlistend=SEARCH_SCAN if filt else 25)) as ydl:
+        if filt:
+            dur = 2 if min_s >= 20 * 60 else (1 if max_s and max_s <= 3 * 60 else 0)
+            info = ydl.extract_info("https://www.youtube.com/results?search_query=%s&sp=%s"
+                                    % (urllib.parse.quote_plus(q), urllib.parse.quote(search_sp(when, dur))),
+                                    download=False, process=False)
+        elif when in WHEN_SP:
             info = ydl.extract_info("https://www.youtube.com/results?search_query=%s&sp=%s"
                                     % (urllib.parse.quote_plus(q), WHEN_SP[when]), download=False)
         else:
             info = ydl.extract_info("ytsearch25:" + q, download=False)
-    out = []
-    for e in info.get("entries") or []:
-        if not e or not e.get("id") or len(e["id"]) != 11:
-            continue
-        out.append({"v": e["id"], "title": e.get("title") or "", "channel": e.get("channel") or e.get("uploader") or "",
-                    "channelId": e.get("channel_id") or "", "dur": e.get("duration"), "views": e.get("view_count")})
+        out, seen = [], set()
+        for e in itertools.islice(info.get("entries") or [], SEARCH_SCAN if filt else 25):
+            if not e or not e.get("id") or len(e["id"]) != 11 or e["id"] in seen:
+                continue
+            seen.add(e["id"])
+            d = e.get("duration")
+            if filt and (d is None or (min_s and d <= min_s) or (max_s and d > max_s)):
+                continue
+            out.append({"v": e["id"], "title": e.get("title") or "", "channel": e.get("channel") or e.get("uploader") or "",
+                        "channelId": e.get("channel_id") or "", "dur": d, "views": e.get("view_count")})
+            if filt and len(out) >= SEARCH_WANT:
+                break
     return out
 
 
@@ -434,7 +460,9 @@ class Handler(SimpleHTTPRequestHandler):
                 when = (q.get("when") or [""])[0]
                 if not term:
                     return self.send_json([])
-                self.send_json(cached("s:%s:%s" % (when, term.lower()), 1800, lambda: search(term, when)))
+                num = lambda k: int((q.get(k) or ["0"])[0]) if (q.get(k) or ["0"])[0].isdigit() else 0
+                mn, mx = num("min"), num("max")
+                self.send_json(cached("s:%s:%s:%s:%s" % (when, mn, mx, term.lower()), 1800, lambda: search(term, when, mn, mx)))
             elif u.path == "/api/channel":
                 self.send_json(resolve_channel((q.get("url") or [""])[0]))
             elif u.path == "/api/info":
