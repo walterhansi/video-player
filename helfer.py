@@ -10,6 +10,7 @@ import base64
 import itertools
 import json
 import os
+import shutil
 import sys
 import time
 import urllib.parse
@@ -607,6 +608,8 @@ def open_download(job_id):
 
 RAW = "https://raw.githubusercontent.com/walterhansi/video-player/main/"
 APP_FILES = ["helfer.py", "index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-v2-192.png", "icon-v2-512.png"]  # neue Symbol-Namen: zwingt Browser, das Symbol neu zu holen; alte bleiben für ältere Hilfsprogramme
+# Unveraenderliche Zusatzdateien (Version steckt im Namen): nur laden, wenn sie fehlen
+EXTRA_FILES = ["jsQR.js", "sprache/vosk.js", "sprache/modell-de-0.15.tar.gz"]
 _restart = False
 
 
@@ -640,6 +643,19 @@ def github_update():
                     with open(tmp, "wb") as f:
                         f.write(data)
                     os.replace(tmp, os.path.join(ROOT, name))
+            for name in EXTRA_FILES:
+                dest = os.path.join(ROOT, *name.split("/"))
+                if os.path.exists(dest):
+                    continue
+                try:
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    req = urllib.request.Request(RAW + name, headers={"User-Agent": UA})
+                    tmp = dest + ".neu"
+                    with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
+                        shutil.copyfileobj(r, f)
+                    os.replace(tmp, dest)
+                except Exception:
+                    pass  # naechstes Mal wieder versuchen; die App holt die Sprachdateien notfalls von GitHub
     except Exception:
         return
     if before and _file_hash("helfer.py") != before:

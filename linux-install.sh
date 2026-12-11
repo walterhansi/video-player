@@ -22,6 +22,10 @@ echo "-- Dateien laden"
 for f in helfer.py index.html sw.js manifest.json icon-192.png icon-512.png icon-v2-192.png icon-v2-512.png; do
   curl -fsSL "$REPO/$f" -o "$DIR/$f"
 done
+mkdir -p "$DIR/sprache"
+for f in jsQR.js sprache/vosk.js sprache/modell-de-0.15.tar.gz; do
+  [ -s "$DIR/$f" ] || curl -fsSL "$REPO/$f" -o "$DIR/$f"
+done
 
 echo "-- yt-dlp installieren"
 [ -x "$DIR/venv/bin/python" ] || python3 -m venv "$DIR/venv"

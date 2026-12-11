@@ -304,6 +304,7 @@ a{color:#7fb6ff}
         </div>
         <p class="row"><button type="button" id="export">Listen sichern</button><button type="button" id="import">Listen laden</button></p>
         <input type="file" id="importFile" accept="application/json" style="display:none">
+        <p class="lbl" id="voiceLast" style="font-size:12px;margin:14px 0 0" title="Hilft bei der Fehlersuche: was die Sprachsteuerung zuletzt verstanden hat"></p>
         <p class="lbl" id="appVer" style="font-size:12px;margin:14px 0 0"></p>
       </div>
     </div>
@@ -1516,12 +1517,23 @@ function voiceUi() {
   b.classList.toggle('on', VOICE.want && live); b.classList.toggle('wait', VOICE.want && !live);
   b.title = VOICE.want ? (live ? 'Sprachsteuerung an – „Jetzt Start“ oder „Jetzt Stopp“ sagen (Klick/Taste V = aus)' : 'Sprachsteuerung startet …') : 'Sprachsteuerung an/aus (Taste V): „Jetzt Start“ oder „Jetzt Stopp“ sagen';
 }
+// Wo liegen die Sprachdateien? Normalerweise neben der App. Hat das Hilfsprogramm (z. B. Linux auf dem
+// Chromebook, localhost:8777) sie nicht, kommen sie von der GitHub-Seite (dort erlaubt für alle Adressen).
+const VOICE_GH = 'https://walterhansi.github.io/video-player/sprache/';
+async function voiceBase() {
+  const here = new URL('sprache/', location.href).href;
+  if (here === VOICE_GH) return here;
+  const ac = new AbortController();
+  try { const r = await fetch(here + 'modell-de-0.15.tar.gz', { cache: 'no-store', signal: ac.signal }); ac.abort(); if (r.ok) return here; } catch {}
+  return VOICE_GH;
+}
 function voiceModel() {
   if (VOICE.model) return Promise.resolve(VOICE.model);
   return VOICE.loading || (VOICE.loading = (async () => {
-    if (!window.Vosk) await new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'sprache/vosk.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+    const base = await voiceBase();
+    if (!window.Vosk) await new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = base + 'vosk.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
     const t = setTimeout(() => { if (VOICE.want) toast('Sprachmodell wird geladen (nur beim ersten Mal, 46 MB) …'); }, 1500);
-    try { return VOICE.model = await Vosk.createModel(new URL('sprache/modell-de-0.15.tar.gz', location.href).href, -1); }
+    try { return VOICE.model = await Vosk.createModel(base + 'modell-de-0.15.tar.gz', -1); }
     finally { clearTimeout(t); }
   })().catch(err => { VOICE.loading = null; throw err; }));
 }
@@ -1566,6 +1578,7 @@ function voiceToggle() {
 }
 function voiceHeard(r) {
   const w = (r && r.result) || [], words = w.map(x => x.word).join(' ');
+  if (words && words !== '[unk]') $('voiceLast').textContent = '🎤 Zuletzt gehört: „' + words.replace(/\[unk\]/g, '…') + '“ (' + new Date().toLocaleTimeString('de-DE') + ')';
   const prevJetzt = Date.now() - (VOICE.jetztAt || 0) < 2500; // „jetzt“ kam eben als eigenes Stück (kleine Pause davor)
   VOICE.jetztAt = words === 'jetzt' && w[0].conf >= 0.75 ? Date.now() : 0;
   let word = null;
